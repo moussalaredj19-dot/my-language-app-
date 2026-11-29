@@ -19,6 +19,7 @@ import TalkingAvatar from './TalkingAvatar';
 interface InteractiveSprintProps {
   profile: UserProfile;
   stageTitle?: string;
+  customSteps?: InteractiveSprintStep[];
   hasEnergy?: boolean;
   onConsumeEnergy?: (amount?: number) => Promise<boolean>;
   onOpenRecharge?: () => void;
@@ -28,13 +29,17 @@ interface InteractiveSprintProps {
 export default function InteractiveSprint({
   profile,
   stageTitle,
+  customSteps,
   hasEnergy = true,
   onConsumeEnergy,
   onOpenRecharge,
   onCompleteSprint,
 }: InteractiveSprintProps) {
   const [steps, setSteps] = useState<InteractiveSprintStep[]>(
-    () => getStarterInteractiveSprint(profile.targetLanguage, profile.level) || []
+    () =>
+      customSteps && customSteps.length > 0
+        ? customSteps
+        : getStarterInteractiveSprint(profile.targetLanguage, profile.level) || []
   );
   const [stepIdx, setStepIdx] = useState(0);
   const [hearts, setHearts] = useState(5);
@@ -85,6 +90,11 @@ export default function InteractiveSprint({
   }, [profile.level, profile.nativeLanguage, profile.purpose, profile.soundEnabled, profile.targetLanguage, resetWithSteps]);
 
   useEffect(() => {
+    if (customSteps && customSteps.length > 0) {
+      resetWithSteps(customSteps);
+      setGenError(null);
+      return;
+    }
     const starter = getStarterInteractiveSprint(profile.targetLanguage, profile.level);
     if (starter && starter.length > 0) {
       resetWithSteps(starter);
@@ -93,7 +103,7 @@ export default function InteractiveSprint({
       resetWithSteps([]);
       void handleGenerateAiSprint();
     }
-  }, [profile.targetLanguage, profile.level, resetWithSteps, handleGenerateAiSprint]);
+  }, [profile.targetLanguage, profile.level, customSteps, resetWithSteps, handleGenerateAiSprint]);
 
   const current = steps[stepIdx];
   const progressPct = Math.round(

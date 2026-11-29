@@ -22,10 +22,12 @@ import {
   Zap,
 } from 'lucide-react';
 import AlphabetLab from '../AlphabetLab';
+import AvatarDialogueCoach from '../AvatarDialogueCoach';
 import InteractiveSprint from '../InteractiveSprint';
 import TalkingAvatar from '../TalkingAvatar';
 import { getStagesForLevel, getStarterContent } from '../../data/curriculum';
 import { getLanguageByName, PROFICIENCY_LEVELS } from '../../data/languages';
+import { getTopicContentForStage } from '../../data/stagePacks';
 import { evaluateWritingAnswer, generateExercisesPack } from '../../lib/gemini';
 import { playFeedbackSound } from '../../lib/sound';
 import {
@@ -37,6 +39,7 @@ import {
 import {
   ExerciseMode,
   ExercisePack,
+  InteractiveSprintStep,
   LessonProgressRecord,
   StageDefinition,
   UserProfile,
@@ -104,6 +107,9 @@ export default function ExercisesView({
 
   const initialStarter = getStarterContent(profile.targetLanguage, profile.level);
   const [pack, setPack] = useState<ExercisePack>(initialStarter?.exercises || EMPTY_PACK);
+  const [stageSprintSteps, setStageSprintSteps] = useState<InteractiveSprintStep[] | undefined>(
+    undefined
+  );
   const [activeStageIdx, setActiveStageIdx] = useState(0);
   const [mode, setMode] = useState<ExerciseMode>(stages[0]?.mode || 'sprint');
   const [generating, setGenerating] = useState(false);
@@ -112,6 +118,7 @@ export default function ExercisesView({
 
   // Track if user practiced inside the currently active stage
   const [stagePracticed, setStagePracticed] = useState(false);
+  const exercisePanelRef = useRef<HTMLDivElement | null>(null);
 
   // Writing sub-mode: Word writing & meaning explanation vs Sentence writing
   const [writingSubMode, setWritingSubMode] = useState<'words' | 'sentences'>(
@@ -134,12 +141,7 @@ export default function ExercisesView({
   } | null>(null);
   const [evaluatingWrite, setEvaluatingWrite] = useState(false);
 
-  // Speaking state
-  const [speakIdx, setSpeakIdx] = useState(0);
-  const [isRecordingSpeak, setIsRecordingSpeak] = useState(false);
-  const [spokenText, setSpokenText] = useState('');
-  const [speakScore, setSpeakScore] = useState<number | null>(null);
-  const [speakVerdict, setSpeakVerdict] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  // Speech error & recognizer ref for reading voice shadowing
   const [micError, setMicError] = useState<string | null>(null);
   const recognizerRef = useRef<SpeechRecognitionLike | null>(null);
 
@@ -198,10 +200,6 @@ export default function ExercisesView({
     setWriteIdx(0);
     setWriteInput('');
     setWriteEval(null);
-    setSpeakIdx(0);
-    setSpokenText('');
-    setSpeakScore(null);
-    setSpeakVerdict('idle');
     setMicError(null);
     setBlankIdx(0);
     setSelectedBlankOpt(null);
@@ -232,14 +230,32 @@ export default function ExercisesView({
     }
   }, [profile.level, profile.nativeLanguage, profile.purpose, profile.soundEnabled, profile.targetLanguage, resetExerciseStates]);
 
+  // Reset active stage index when switching target language or level
   useEffect(() => {
-    const fresh = getStarterContent(profile.targetLanguage, profile.level);
     const nextStages = getStagesForLevel(profile.targetLanguage, profile.level);
     setActiveStageIdx(0);
     setMode(nextStages[0]?.mode || 'sprint');
     setWritingSubMode(nextStages[0]?.writingSubMode || (profile.level <= 2 ? 'words' : 'sentences'));
     setStagePracticed(false);
+  }, [profile.targetLanguage, profile.level]);
+
+  // Sync pack and sprint steps with the currently active stage's topic
+  useEffect(() => {
+    const topicContent = getTopicContentForStage(
+      profile.targetLanguage,
+      profile.level,
+      activeStage?.topicId
+    );
     resetExerciseStates();
+    if (topicContent) {
+      setPack(topicContent.pack);
+      setStageSprintSteps(topicContent.sprint);
+      setGenError(null);
+      return;
+    }
+
+    setStageSprintSteps(undefined);
+    const fresh = getStarterContent(profile.targetLanguage, profile.level);
     if (fresh) {
       setPack(fresh.exercises);
       setGenError(null);
@@ -247,7 +263,7 @@ export default function ExercisesView({
       setPack(EMPTY_PACK);
       void handleGeneratePack();
     }
-  }, [profile.targetLanguage, profile.level, resetExerciseStates, handleGeneratePack]);
+  }, [activeStage?.id, activeStage?.topicId, profile.targetLanguage, profile.level, resetExerciseStates, handleGeneratePack]);
 
   const handleSelectStage = (idx: number) => {
     if (idx > highestUnlockedIdx) return;
@@ -264,6 +280,9 @@ export default function ExercisesView({
     }
     setStagePracticed(false);
     playFeedbackSound('tap', profile.soundEnabled);
+    setTimeout(() => {
+      exercisePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
   };
 
   const handleRestartAllStages = async () => {
@@ -376,15 +395,13 @@ export default function ExercisesView({
     }
   };
 
-  const activeSpeaking = (pack.speaking || [])[speakIdx] || (pack.speaking || [])[0];
   const startSpeechRecognition = (
     expectedPhrase: string,
     onUpdate: (
       transcript: string,
       result: { score: number; matchedWords: string[]; missedWords: string[] }
     ) => void,
-    setRecording: (b: boolean) => void,
-    kind: 'speaking' | 'reading'
+    setRecording: (b: boolean) => void
   ) => {
     if (!hasEnergy) {
       onOpenRecharge();
@@ -394,7 +411,7 @@ export default function ExercisesView({
     const rec = createSpeechRecognizer(profile.targetLanguage);
     if (!rec) {
       setMicError(
-        'متصفحك لا يدعم التعرف الصوتي التلقائي. استمع للنطق النموذجي من المدرب ثم اختر تقييم نطقك.'
+        'متصفحك لا يدعم التعرف الصوتي التلقائي. استمع للنطق النموذجي من المدرب ثم قيّم قراءتك.'
       );
       return;
     }
@@ -420,11 +437,9 @@ export default function ExercisesView({
       if (latestTranscript) {
         const similarity = computeWordSimilarity(expectedPhrase, latestTranscript);
         if (similarity.score >= 60) {
-          if (kind === 'speaking') setSpeakVerdict('correct');
           playFeedbackSound('success', profile.soundEnabled);
-          void recordExerciseSuccess(kind, 25);
+          void recordExerciseSuccess('reading', 25);
         } else {
-          if (kind === 'speaking') setSpeakVerdict('wrong');
           playFeedbackSound('error', profile.soundEnabled);
           void onConsumeEnergy(1);
         }
@@ -436,7 +451,6 @@ export default function ExercisesView({
 
   const stopSpeechRecognition = () => {
     recognizerRef.current?.stop();
-    setIsRecordingSpeak(false);
     setIsRecordingReading(false);
   };
 
@@ -514,10 +528,59 @@ export default function ExercisesView({
       icon: PenTool,
       activeCls: 'bg-violet-600 text-white shadow-sm',
     },
-    { id: 'speaking', label: 'شفهي', icon: Mic, activeCls: 'bg-sky-600 text-white shadow-sm' },
+    {
+      id: 'speaking',
+      label: 'المدرب الصوتي (صوت وكتابة)',
+      icon: Mic,
+      activeCls: 'bg-sky-600 text-white shadow-sm',
+    },
     { id: 'fillBlank', label: 'ملئ الفراغات', icon: Sparkles, activeCls: 'bg-amber-500 text-white shadow-sm' },
     { id: 'matching', label: 'ربط الكلمات', icon: Link2, activeCls: 'bg-indigo-600 text-white shadow-sm' },
     { id: 'reading', label: 'قراءة بالوسيلة الصوتية', icon: BookOpen, activeCls: 'bg-rose-600 text-white shadow-sm' },
+  ];
+
+  const groupedUnits = useMemo(() => {
+    const groups: {
+      unitTitle: string;
+      items: { stage: StageDefinition; idx: number }[];
+    }[] = [];
+    stages.forEach((stage, idx) => {
+      const unitTitle = stage.unitTitle || 'المسار التعليمي المتدرج';
+      const existing = groups.find((g) => g.unitTitle === unitTitle);
+      if (existing) {
+        existing.items.push({ stage, idx });
+      } else {
+        groups.push({ unitTitle, items: [{ stage, idx }] });
+      }
+    });
+    return groups;
+  }, [stages]);
+
+  const unitThemes = [
+    {
+      banner: 'from-emerald-600 to-teal-600 border-emerald-800 text-white',
+      nodeActive: 'bg-emerald-500 border-emerald-700 text-white shadow-lg shadow-emerald-500/25',
+      nodeDone: 'bg-emerald-600 border-emerald-800 text-white',
+      cardActive: 'border-emerald-500 bg-emerald-50/90 dark:bg-emerald-950/40',
+    },
+    {
+      banner: 'from-sky-600 to-indigo-600 border-sky-800 text-white',
+      nodeActive: 'bg-sky-500 border-sky-700 text-white shadow-lg shadow-sky-500/25',
+      nodeDone: 'bg-sky-600 border-sky-800 text-white',
+      cardActive: 'border-sky-500 bg-sky-50/90 dark:bg-sky-950/40',
+    },
+    {
+      banner: 'from-violet-600 to-purple-600 border-violet-800 text-white',
+      nodeActive: 'bg-violet-500 border-violet-700 text-white shadow-lg shadow-violet-500/25',
+      nodeDone: 'bg-violet-600 border-violet-800 text-white',
+      cardActive: 'border-violet-500 bg-violet-50/90 dark:bg-violet-950/40',
+    },
+    {
+      banner: 'from-amber-500 to-orange-600 border-amber-700 text-white',
+      nodeActive: 'bg-amber-500 border-amber-700 text-white shadow-lg shadow-amber-500/25',
+      nodeDone: 'bg-amber-600 border-amber-800 text-white',
+      cardActive: 'border-amber-500 bg-amber-50/90 dark:bg-amber-950/40',
+    },
   ];
 
   const windingOffsets = [
@@ -616,7 +679,9 @@ export default function ExercisesView({
               <span>مسار المراحل المتدرج (أكمل كل مرحلة لفتح التالية)</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              كل مستوى يحتوي على 6 مراحل متسلسلة ومخصّصة — أنجزت{' '}
+              {profile.level === 1
+                ? 'المستوى المبتدئ: الحروف، الأرقام، النطق، الكتابة وتكوين الجمل الأولى — أنجزت '
+                : `مراحل ومواقف الحياة الواقعية (${stages.length} مرحلة احترافية) — أنجزت `}
               <span className="font-mono-num font-bold text-emerald-600 dark:text-emerald-400">
                 {completedInCurrentLevel} / {stages.length}
               </span>
@@ -651,72 +716,105 @@ export default function ExercisesView({
           </div>
         </div>
 
-        {/* Winding Nodes */}
-        <div className="relative py-2 flex flex-col items-center gap-4">
-          {stages.map((st, idx) => {
-            const scopedId = makeScopedStageId(profile.targetLanguage, st.id);
-            const done = completedStages[scopedId]?.status === 'completed';
-            const unlocked = idx <= highestUnlockedIdx;
-            const currentActive = idx === activeStageIdx;
-            const StageIcon = stageIcons[st.mode] || Zap;
-            const offsetCls = windingOffsets[idx % windingOffsets.length];
+        {/* Grouped Units + Gamified Winding Stage Nodes */}
+        <div className="space-y-7">
+          {groupedUnits.map((unitGroup, unitIdx) => {
+            const theme = unitThemes[unitIdx % unitThemes.length];
+            const unitCompletedCount = unitGroup.items.filter(({ stage }) => {
+              const sid = makeScopedStageId(profile.targetLanguage, stage.id);
+              return completedStages[sid]?.status === 'completed';
+            }).length;
 
             return (
-              <div key={st.id} className={`flex flex-col items-center ${offsetCls} transition-transform`}>
-                <button
-                  type="button"
-                  disabled={!unlocked}
-                  onClick={() => handleSelectStage(idx)}
-                  className={`group relative flex items-center gap-3.5 min-w-[260px] sm:min-w-[330px] p-3 rounded-2xl border-2 border-b-4 transition-all text-right ${
-                    !unlocked
-                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/60 opacity-60 cursor-not-allowed'
-                      : currentActive
-                      ? 'border-emerald-500 bg-emerald-50/90 dark:bg-emerald-950/40 shadow-md shadow-emerald-500/15 cursor-pointer'
-                      : done
-                      ? 'border-teal-400 dark:border-teal-700 bg-teal-50/60 dark:bg-teal-950/25 cursor-pointer hover:border-emerald-500'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer hover:border-emerald-500'
-                  }`}
+              <div key={unitGroup.unitTitle} className="space-y-4">
+                <div
+                  className={`rounded-2xl border-b-4 bg-gradient-to-l px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 shadow-sm ${theme.banner}`}
                 >
-                  <div
-                    className={`w-12 h-12 rounded-2xl border-b-4 flex items-center justify-center shrink-0 font-extrabold text-sm ${
-                      !unlocked
-                        ? 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400'
-                        : done
-                        ? 'bg-emerald-500 border-emerald-700 text-white'
-                        : currentActive
-                        ? 'bg-[#081B3E] dark:bg-emerald-500 border-slate-950 dark:border-emerald-700 text-white dark:text-slate-950'
-                        : 'bg-sky-500 border-sky-700 text-white'
-                    }`}
-                  >
-                    {!unlocked ? (
-                      <Lock className="w-5 h-5" />
-                    ) : done ? (
-                      <Check className="w-6 h-6" />
-                    ) : (
-                      <StageIcon className="w-5 h-5" />
-                    )}
+                  <div>
+                    <div className="text-[11px] font-bold opacity-85">
+                      المستوى {profile.level} ({profile.levelLabel})
+                    </div>
+                    <h3 className="text-sm sm:text-base font-extrabold">{unitGroup.unitTitle}</h3>
                   </div>
+                  <span className="px-3 py-1 rounded-xl bg-white/20 backdrop-blur-sm text-xs font-mono-num font-extrabold">
+                    {unitCompletedCount} / {unitGroup.items.length} مراحل
+                  </span>
+                </div>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono-num font-bold text-emerald-700 dark:text-emerald-300">
-                        المرحلة {st.order} · +{st.xpReward} XP
-                      </span>
-                      {currentActive && !done && (
-                        <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
-                          <Play className="w-3 h-3 fill-current" />
-                          <span>نشطة</span>
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                      {st.title}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {st.subtitle}
-                    </div>
-                  </div>
-                </button>
+                <div className="relative py-2 flex flex-col items-center gap-5">
+                  {unitGroup.items.map(({ stage: st, idx }) => {
+                    const scopedId = makeScopedStageId(profile.targetLanguage, st.id);
+                    const done = completedStages[scopedId]?.status === 'completed';
+                    const unlocked = idx <= highestUnlockedIdx;
+                    const currentActive = idx === activeStageIdx;
+                    const StageIcon = stageIcons[st.mode] || Zap;
+                    const offsetCls = windingOffsets[idx % windingOffsets.length];
+
+                    return (
+                      <div key={st.id} className={`flex flex-col items-center ${offsetCls} transition-transform`}>
+                        {currentActive && (
+                          <div className="mb-1.5 px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold shadow-sm">
+                            {done ? 'متابعة المراجعة' : 'ابدأ هذه المرحلة'}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          disabled={!unlocked}
+                          onClick={() => handleSelectStage(idx)}
+                          className={`group relative flex items-center gap-3.5 min-w-[270px] sm:min-w-[350px] p-3.5 rounded-3xl border-2 border-b-4 transition-all text-right ${
+                            !unlocked
+                              ? 'border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/60 opacity-60 cursor-not-allowed'
+                              : currentActive
+                              ? `${theme.cardActive} shadow-md cursor-pointer`
+                              : done
+                              ? 'border-teal-400 dark:border-teal-700 bg-teal-50/60 dark:bg-teal-950/25 cursor-pointer hover:border-emerald-500'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer hover:border-emerald-500'
+                          }`}
+                        >
+                          <div
+                            className={`w-14 h-14 rounded-2xl border-b-4 flex items-center justify-center shrink-0 font-extrabold text-sm ${
+                              !unlocked
+                                ? 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400'
+                                : done
+                                ? theme.nodeDone
+                                : currentActive
+                                ? theme.nodeActive
+                                : 'bg-sky-500 border-sky-700 text-white'
+                            }`}
+                          >
+                            {!unlocked ? (
+                              <Lock className="w-5 h-5" />
+                            ) : done ? (
+                              <Check className="w-6 h-6" />
+                            ) : (
+                              <StageIcon className="w-6 h-6" />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-mono-num font-bold text-emerald-700 dark:text-emerald-300">
+                                المرحلة {st.order} · +{st.xpReward} XP
+                              </span>
+                              {currentActive && !done && (
+                                <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+                                  <Play className="w-3 h-3 fill-current" />
+                                  <span>نشطة</span>
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+                              {st.title}
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {st.subtitle}
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
@@ -792,27 +890,43 @@ export default function ExercisesView({
         </div>
       )}
 
-      {/* Exercise Mode Bar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto p-1.5 bg-slate-200/70 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          const active = mode === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setMode(t.id)}
-              className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                active
-                  ? t.activeCls
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{t.label}</span>
-            </button>
-          );
-        })}
+      {/* Active Exercise Anchor & Mode Bar */}
+      <div ref={exercisePanelRef} className="space-y-4 scroll-mt-4">
+        {activeStage && (
+          <div className="rounded-2xl bg-gradient-to-l from-emerald-500/10 via-white to-sky-500/10 dark:from-emerald-950/30 dark:via-slate-900 dark:to-sky-950/30 border border-emerald-200/80 dark:border-emerald-900/60 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-mono-num text-xs">
+                المرحلة {activeStage.order}
+              </span>
+              <span>{activeStage.title}</span>
+            </div>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {activeStage.subtitle}
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5 overflow-x-auto p-1.5 bg-slate-200/70 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const active = mode === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setMode(t.id)}
+                className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  active
+                    ? t.activeCls
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Loading State */}
@@ -843,6 +957,7 @@ export default function ExercisesView({
         <InteractiveSprint
           profile={profile}
           stageTitle={activeStage?.title}
+          customSteps={stageSprintSteps}
           hasEnergy={hasEnergy}
           onConsumeEnergy={onConsumeEnergy}
           onOpenRecharge={onOpenRecharge}
@@ -1172,206 +1287,19 @@ export default function ExercisesView({
         </div>
       )}
 
-      {/* 2. SPEAKING WITH TALKING AVATAR & PRONUNCIATION COACH */}
-      {mode === 'speaking' && activeSpeaking && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-mono-num font-bold text-emerald-600 dark:text-emerald-400">
-              تمرين الرسالة الصوتية والنطق {speakIdx + 1} / {pack.speaking.length}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSpeakIdx(0);
-                  setSpokenText('');
-                  setSpeakScore(null);
-                  setSpeakVerdict('idle');
-                  setMicError(null);
-                }}
-                className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>إعادة</span>
-              </button>
-              <div className="flex gap-1.5">
-                {pack.speaking.map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      setSpeakIdx(idx);
-                      setSpokenText('');
-                      setSpeakScore(null);
-                      setSpeakVerdict('idle');
-                      setMicError(null);
-                    }}
-                    className={`w-8 h-8 rounded-lg text-xs font-mono-num font-bold cursor-pointer ${
-                      speakIdx === idx
-                        ? 'bg-[#081B3E] text-white dark:bg-emerald-600'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {idx + 1}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div
-            className={`rounded-2xl border p-4 sm:p-5 transition-colors ${
-              speakVerdict === 'correct'
-                ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-800'
-                : speakVerdict === 'wrong'
-                ? 'bg-amber-50/80 dark:bg-amber-950/35 border-amber-300 dark:border-amber-800'
-                : 'bg-sky-50/70 dark:bg-sky-950/25 border-sky-200 dark:border-sky-900/60'
-            }`}
-          >
-            <TalkingAvatar
-              text={activeSpeaking.phrase}
-              languageName={profile.targetLanguage}
-              speechRate={profile.speechRate}
-              size="lg"
-              variant="emerald"
-              mood={
-                speakVerdict === 'correct'
-                  ? 'celebrate'
-                  : speakVerdict === 'wrong'
-                  ? 'encourage'
-                  : 'neutral'
-              }
-              label="مدربك الصوتي الناطق"
-              subtitle={
-                speakVerdict === 'correct'
-                  ? `أحسنت يا ${profile.displayName}! نطقك صحيح وواضح — تابع للجملة التالية.`
-                  : speakVerdict === 'wrong'
-                  ? 'نطقك يحتاج تحسيناً بسيطاً! استمع للنطق البطيء من المدرب ثم أعد المحاولة.'
-                  : 'استمع لي أولاً، ثم اضغط "انطق الجملة الآن" وسأخبرك إن كان نطقك صحيحاً أم خطأ.'
-              }
-              showControls
-            />
-          </div>
-
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-5 space-y-2 text-center">
-            <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white" dir="ltr">
-              {activeSpeaking.phrase}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              النطق التقريبي: {activeSpeaking.phonetic}
-            </div>
-            <div className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
-              {activeSpeaking.translation}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                if (isRecordingSpeak) {
-                  stopSpeechRecognition();
-                } else {
-                  setSpeakVerdict('idle');
-                  startSpeechRecognition(
-                    activeSpeaking.phrase,
-                    (transcript, sim) => {
-                      setSpokenText(transcript);
-                      setSpeakScore(sim.score);
-                      setSpeakVerdict(sim.score >= 60 ? 'correct' : 'wrong');
-                    },
-                    setIsRecordingSpeak,
-                    'speaking'
-                  );
-                }
-              }}
-              className={`min-h-[48px] px-6 rounded-xl font-bold text-sm flex items-center gap-2 cursor-pointer transition-colors ${
-                isRecordingSpeak
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-              }`}
-            >
-              {isRecordingSpeak ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-              <span>{isRecordingSpeak ? 'إيقاف التسجيل' : 'انطق الجملة الآن'}</span>
-            </button>
-          </div>
-
-          {micError && (
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3.5 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
-              <span>{micError}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSpeakVerdict('correct');
-                    setSpokenText(activeSpeaking.phrase);
-                    setSpeakScore(95);
-                    playFeedbackSound('success', profile.soundEnabled);
-                    void recordExerciseSuccess('speaking', 20);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold whitespace-nowrap cursor-pointer"
-                >
-                  نطقتها بشكل صحيح (+20 XP)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSpeakVerdict('wrong');
-                    speakText(activeSpeaking.phrase, profile.targetLanguage, 0.65);
-                    void onConsumeEnergy(1);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold whitespace-nowrap cursor-pointer"
-                >
-                  أحتاج سماعها ببطء
-                </button>
-              </div>
-            </div>
-          )}
-
-          {spokenText && speakScore !== null && (
-            <div
-              className={`rounded-2xl border p-4 space-y-2 text-center ${
-                speakScore >= 60
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
-                  : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800'
-              }`}
-            >
-              <div className="flex items-center justify-center gap-2 font-extrabold text-sm">
-                {speakScore >= 60 ? (
-                  <>
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                    <span className="text-emerald-800 dark:text-emerald-200">
-                      نطقك صحيح! أحسنت (+25 XP)
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="w-5 h-5 text-rose-600" />
-                    <span className="text-rose-800 dark:text-rose-200">
-                      نطقك خطأ أو غير واضح — حاول مرة أخرى
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="text-xs text-slate-600 dark:text-slate-300">
-                ما سمعه المدرب: <span className="font-bold">{spokenText}</span>
-              </div>
-              <div className="text-sm font-bold font-mono-num text-emerald-700 dark:text-emerald-300">
-                دقة النطق: {speakScore}%
-              </div>
-              {speakScore < 60 && (
-                <button
-                  type="button"
-                  onClick={() => speakText(activeSpeaking.phrase, profile.targetLanguage, 0.65)}
-                  className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  <span>اسمع النطق الصحيح ببطء</span>
-                </button>
-              )}
-            </div>
-          )}
-        </section>
+      {/* 2. INTERACTIVE TALKING AVATAR (VOICE + TRANSCRIPT BOX + VOICE/WRITTEN REPEAT) */}
+      {mode === 'speaking' && (
+        <AvatarDialogueCoach
+          profile={profile}
+          phrases={pack.speaking || []}
+          stageTitle={activeStage?.title}
+          hasEnergy={hasEnergy}
+          onOpenRecharge={onOpenRecharge}
+          onPracticeSuccess={async (xp) => {
+            await recordExerciseSuccess('speaking', xp);
+          }}
+          onMistake={() => onConsumeEnergy(1)}
+        />
       )}
 
       {/* 3. FILL IN THE BLANKS */}
@@ -1639,8 +1567,7 @@ export default function ExercisesView({
                         setReadingSpoken(transcript);
                         setReadingShadowResult(sim);
                       },
-                      setIsRecordingReading,
-                      'reading'
+                      setIsRecordingReading
                     );
                   }
                 }}
@@ -1654,6 +1581,11 @@ export default function ExercisesView({
                 <span>{isRecordingReading ? 'إيقاف القراءة' : 'ابدأ إعادة القراءة صوتياً'}</span>
               </button>
             </div>
+            {micError && (
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3 text-xs text-amber-800 dark:text-amber-200">
+                {micError}
+              </div>
+            )}
 
             {readingSpoken && readingShadowResult && (
               <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">

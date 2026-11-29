@@ -29,6 +29,8 @@ export interface StageDefinition {
   order: number;
   title: string;
   subtitle: string;
+  unitTitle?: string;
+  topicId?: string;
   mode: ExerciseMode;
   writingSubMode?: 'words' | 'sentences';
   xpReward: number;
