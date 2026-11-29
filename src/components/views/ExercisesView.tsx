@@ -2,18 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
-  Check,
   CheckCircle2,
   Crown,
   Gem,
   Languages,
   Link2,
   Loader2,
-  Lock,
   Mic,
   MicOff,
   PenTool,
-  Play,
   RotateCcw,
   Sparkles,
   Trophy,
@@ -24,6 +21,7 @@ import {
 import AlphabetLab from '../AlphabetLab';
 import AvatarDialogueCoach from '../AvatarDialogueCoach';
 import InteractiveSprint from '../InteractiveSprint';
+import StagePathView from '../StagePathView';
 import TalkingAvatar from '../TalkingAvatar';
 import { getStagesForLevel, getStarterContent } from '../../data/curriculum';
 import { getLanguageByName, PROFICIENCY_LEVELS } from '../../data/languages';
@@ -48,6 +46,8 @@ import {
 interface ExercisesViewProps {
   profile: UserProfile;
   completedStages: Record<string, LessonProgressRecord>;
+  initialStageIdx?: number | null;
+  onClearInitialStage?: () => void;
   hasEnergy: boolean;
   energy: number;
   maxEnergy: number;
@@ -88,6 +88,8 @@ export function makeScopedStageId(targetLanguage: string, stageId: string): stri
 export default function ExercisesView({
   profile,
   completedStages,
+  initialStageIdx,
+  onClearInitialStage,
   hasEnergy,
   energy,
   maxEnergy,
@@ -238,6 +240,25 @@ export default function ExercisesView({
     setWritingSubMode(nextStages[0]?.writingSubMode || (profile.level <= 2 ? 'words' : 'sentences'));
     setStagePracticed(false);
   }, [profile.targetLanguage, profile.level]);
+
+  // Jump directly to a stage clicked from HomeView
+  useEffect(() => {
+    if (initialStageIdx == null) return;
+    const clampedIdx = Math.max(0, Math.min(highestUnlockedIdx, initialStageIdx));
+    const st = stages[clampedIdx];
+    if (st) {
+      setActiveStageIdx(clampedIdx);
+      setMode(st.mode);
+      if (st.writingSubMode) {
+        setWritingSubMode(st.writingSubMode);
+      }
+      setStagePracticed(false);
+      setTimeout(() => {
+        exercisePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    }
+    onClearInitialStage?.();
+  }, [initialStageIdx, highestUnlockedIdx, stages, onClearInitialStage]);
 
   // Sync pack and sprint steps with the currently active stage's topic
   useEffect(() => {
@@ -495,16 +516,6 @@ export default function ExercisesView({
 
   const levelMeta = PROFICIENCY_LEVELS.find((l) => l.level === profile.level);
 
-  const stageIcons: Record<ExerciseMode, typeof PenTool> = {
-    alphabet: Languages,
-    sprint: Zap,
-    writing: PenTool,
-    speaking: Mic,
-    fillBlank: Sparkles,
-    matching: Link2,
-    reading: BookOpen,
-  };
-
   const tabs: { id: ExerciseMode; label: string; icon: typeof PenTool; activeCls: string }[] = [
     ...(profile.level === 1
       ? [
@@ -537,59 +548,6 @@ export default function ExercisesView({
     { id: 'fillBlank', label: 'ملئ الفراغات', icon: Sparkles, activeCls: 'bg-amber-500 text-white shadow-sm' },
     { id: 'matching', label: 'ربط الكلمات', icon: Link2, activeCls: 'bg-indigo-600 text-white shadow-sm' },
     { id: 'reading', label: 'قراءة بالوسيلة الصوتية', icon: BookOpen, activeCls: 'bg-rose-600 text-white shadow-sm' },
-  ];
-
-  const groupedUnits = useMemo(() => {
-    const groups: {
-      unitTitle: string;
-      items: { stage: StageDefinition; idx: number }[];
-    }[] = [];
-    stages.forEach((stage, idx) => {
-      const unitTitle = stage.unitTitle || 'المسار التعليمي المتدرج';
-      const existing = groups.find((g) => g.unitTitle === unitTitle);
-      if (existing) {
-        existing.items.push({ stage, idx });
-      } else {
-        groups.push({ unitTitle, items: [{ stage, idx }] });
-      }
-    });
-    return groups;
-  }, [stages]);
-
-  const unitThemes = [
-    {
-      banner: 'from-emerald-600 to-teal-600 border-emerald-800 text-white',
-      nodeActive: 'bg-emerald-500 border-emerald-700 text-white shadow-lg shadow-emerald-500/25',
-      nodeDone: 'bg-emerald-600 border-emerald-800 text-white',
-      cardActive: 'border-emerald-500 bg-emerald-50/90 dark:bg-emerald-950/40',
-    },
-    {
-      banner: 'from-sky-600 to-indigo-600 border-sky-800 text-white',
-      nodeActive: 'bg-sky-500 border-sky-700 text-white shadow-lg shadow-sky-500/25',
-      nodeDone: 'bg-sky-600 border-sky-800 text-white',
-      cardActive: 'border-sky-500 bg-sky-50/90 dark:bg-sky-950/40',
-    },
-    {
-      banner: 'from-violet-600 to-purple-600 border-violet-800 text-white',
-      nodeActive: 'bg-violet-500 border-violet-700 text-white shadow-lg shadow-violet-500/25',
-      nodeDone: 'bg-violet-600 border-violet-800 text-white',
-      cardActive: 'border-violet-500 bg-violet-50/90 dark:bg-violet-950/40',
-    },
-    {
-      banner: 'from-amber-500 to-orange-600 border-amber-700 text-white',
-      nodeActive: 'bg-amber-500 border-amber-700 text-white shadow-lg shadow-amber-500/25',
-      nodeDone: 'bg-amber-600 border-amber-800 text-white',
-      cardActive: 'border-amber-500 bg-amber-50/90 dark:bg-amber-950/40',
-    },
-  ];
-
-  const windingOffsets = [
-    'translate-x-0',
-    'sm:-translate-x-10 -translate-x-5',
-    'sm:translate-x-10 translate-x-5',
-    'translate-x-0',
-    'sm:-translate-x-8 -translate-x-4',
-    'translate-x-0',
   ];
 
   return (
@@ -716,109 +674,16 @@ export default function ExercisesView({
           </div>
         </div>
 
-        {/* Grouped Units + Gamified Winding Stage Nodes */}
-        <div className="space-y-7">
-          {groupedUnits.map((unitGroup, unitIdx) => {
-            const theme = unitThemes[unitIdx % unitThemes.length];
-            const unitCompletedCount = unitGroup.items.filter(({ stage }) => {
-              const sid = makeScopedStageId(profile.targetLanguage, stage.id);
-              return completedStages[sid]?.status === 'completed';
-            }).length;
-
-            return (
-              <div key={unitGroup.unitTitle} className="space-y-4">
-                <div
-                  className={`rounded-2xl border-b-4 bg-gradient-to-l px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 shadow-sm ${theme.banner}`}
-                >
-                  <div>
-                    <div className="text-[11px] font-bold opacity-85">
-                      المستوى {profile.level} ({profile.levelLabel})
-                    </div>
-                    <h3 className="text-sm sm:text-base font-extrabold">{unitGroup.unitTitle}</h3>
-                  </div>
-                  <span className="px-3 py-1 rounded-xl bg-white/20 backdrop-blur-sm text-xs font-mono-num font-extrabold">
-                    {unitCompletedCount} / {unitGroup.items.length} مراحل
-                  </span>
-                </div>
-
-                <div className="relative py-2 flex flex-col items-center gap-5">
-                  {unitGroup.items.map(({ stage: st, idx }) => {
-                    const scopedId = makeScopedStageId(profile.targetLanguage, st.id);
-                    const done = completedStages[scopedId]?.status === 'completed';
-                    const unlocked = idx <= highestUnlockedIdx;
-                    const currentActive = idx === activeStageIdx;
-                    const StageIcon = stageIcons[st.mode] || Zap;
-                    const offsetCls = windingOffsets[idx % windingOffsets.length];
-
-                    return (
-                      <div key={st.id} className={`flex flex-col items-center ${offsetCls} transition-transform`}>
-                        {currentActive && (
-                          <div className="mb-1.5 px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold shadow-sm">
-                            {done ? 'متابعة المراجعة' : 'ابدأ هذه المرحلة'}
-                          </div>
-                        )}
-                        <button
-                          type="button"
-                          disabled={!unlocked}
-                          onClick={() => handleSelectStage(idx)}
-                          className={`group relative flex items-center gap-3.5 min-w-[270px] sm:min-w-[350px] p-3.5 rounded-3xl border-2 border-b-4 transition-all text-right ${
-                            !unlocked
-                              ? 'border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/60 opacity-60 cursor-not-allowed'
-                              : currentActive
-                              ? `${theme.cardActive} shadow-md cursor-pointer`
-                              : done
-                              ? 'border-teal-400 dark:border-teal-700 bg-teal-50/60 dark:bg-teal-950/25 cursor-pointer hover:border-emerald-500'
-                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer hover:border-emerald-500'
-                          }`}
-                        >
-                          <div
-                            className={`w-14 h-14 rounded-2xl border-b-4 flex items-center justify-center shrink-0 font-extrabold text-sm ${
-                              !unlocked
-                                ? 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400'
-                                : done
-                                ? theme.nodeDone
-                                : currentActive
-                                ? theme.nodeActive
-                                : 'bg-sky-500 border-sky-700 text-white'
-                            }`}
-                          >
-                            {!unlocked ? (
-                              <Lock className="w-5 h-5" />
-                            ) : done ? (
-                              <Check className="w-6 h-6" />
-                            ) : (
-                              <StageIcon className="w-6 h-6" />
-                            )}
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-mono-num font-bold text-emerald-700 dark:text-emerald-300">
-                                المرحلة {st.order} · +{st.xpReward} XP
-                              </span>
-                              {currentActive && !done && (
-                                <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
-                                  <Play className="w-3 h-3 fill-current" />
-                                  <span>نشطة</span>
-                                </span>
-                              )}
-                            </div>
-                            <div className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                              {st.title}
-                            </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                              {st.subtitle}
-                            </div>
-                          </div>
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {/* Grouped Units + Gamified Circular Stage Nodes */}
+        <StagePathView
+          profile={profile}
+          stages={stages}
+          completedStages={completedStages}
+          activeStageIdx={activeStageIdx}
+          highestUnlockedIdx={highestUnlockedIdx}
+          makeScopedStageId={makeScopedStageId}
+          onSelectStage={handleSelectStage}
+        />
 
         {/* All Stages Completed Celebration & Restart Action */}
         {stages.length > 0 && completedInCurrentLevel >= stages.length && (

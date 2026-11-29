@@ -13,6 +13,7 @@ import {
 import {
   Bell,
   Crown,
+  Flame,
   Gem,
   Home,
   Layers,
@@ -42,7 +43,7 @@ import EnergyRechargeModal from './EnergyRechargeModal';
 import LanguageFlag from './LanguageFlag';
 import UserAvatar from './UserAvatar';
 import HomeView from './views/HomeView';
-import ExercisesView from './views/ExercisesView';
+import ExercisesView, { makeScopedStageId } from './views/ExercisesView';
 import ChatView from './views/ChatView';
 import ChallengesView from './views/ChallengesView';
 import FlashcardsView from './views/FlashcardsView';
@@ -58,6 +59,7 @@ interface MainShellProps {
 
 export default function MainShell({ profile, onThemeSync, onSignOut }: MainShellProps) {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [pendingStageIdx, setPendingStageIdx] = useState<number | null>(null);
   const [completedStages, setCompletedStages] = useState<Record<string, LessonProgressRecord>>({});
   const [vocabCards, setVocabCards] = useState<VocabularyCard[]>([]);
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
@@ -435,6 +437,13 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
         arabicCountryCode: (updates.arabicCountryCode || profile.arabicCountryCode || 'DZ').slice(0, 4),
         updatedAt: serverTimestamp(),
       });
+
+      // Keep starter challenge document synchronized with updated targetLanguage
+      const lessonChallengeRef = doc(db, 'users', profile.uid, 'weeklyChallenges', 'week-lessons');
+      void updateDoc(lessonChallengeRef, {
+        title: `أكمل 3 مراحل تمارين في ${updates.targetLanguage.slice(0, 40)}`,
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${profile.uid}`);
     }
@@ -504,7 +513,7 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
   const isDark = profile.theme === 'dark';
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row transition-colors duration-200">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row transition-colors duration-200">
       {/* Desktop Navigation Rail */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sticky top-0 h-[100dvh]">
         <div className="px-2 py-2 mb-4 space-y-3">
@@ -568,21 +577,8 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="sticky top-0 z-30 h-[56px] px-3 sm:px-6 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('account')}
-              className="rounded-xl hover:opacity-90 transition-opacity cursor-pointer shrink-0"
-              aria-label="حسابي"
-            >
-              <UserAvatar
-                uid={profile.uid}
-                displayName={profile.displayName}
-                avatarId={profile.avatarId}
-                size="xs"
-              />
-            </button>
-
+          {/* Right Zone (Brand & Language Flag - compact & clean, zero overlap) */}
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('home')}
@@ -598,51 +594,68 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
               </span>
             </button>
 
-            {/* Active Language National Flag Badge in Top Bar */}
             <button
               type="button"
               onClick={() => setActiveTab('account')}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 transition-colors cursor-pointer shrink-0"
-              title={`اللغة المختارة: ${profile.targetLanguage}`}
+              className="min-h-[38px] px-2 sm:px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              title={`اللغة المختارة: ${profile.targetLanguage} — اضغط للتغيير`}
             >
               <LanguageFlag
                 language={profile.targetLanguage}
                 arabicCountryCode={profile.arabicCountryCode}
                 size="sm"
               />
-              <span className="text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+              <span className="hidden sm:inline text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap truncate">
                 {profile.targetLanguage}
               </span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            {/* Energy & Subscription Trigger */}
+          {/* Center Stats Strip (Streak, Gems, Energy - evenly spaced, never touches Brand/Avatar) */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('challenges')}
+              className="min-h-[36px] px-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-mono-num font-extrabold text-amber-600 dark:text-amber-400 flex items-center gap-1 cursor-pointer shrink-0"
+              title="أيام الاستمرار والتحديات"
+            >
+              <Flame className="w-4 h-4 fill-amber-500 text-amber-500 shrink-0" />
+              <span>{profile.streakDays}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setEnergyModalOpen(true)}
-              className={`min-h-[36px] px-2.5 rounded-xl border text-xs font-mono-num font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className="min-h-[36px] px-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-mono-num font-extrabold text-sky-600 dark:text-sky-400 flex items-center gap-1 cursor-pointer shrink-0"
+              title="الجواهر"
+            >
+              <Gem className="w-4 h-4 shrink-0" />
+              <span>{gems}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEnergyModalOpen(true)}
+              className={`min-h-[36px] px-2.5 rounded-xl border text-xs font-mono-num font-extrabold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
                 isPlus
                   ? 'border-amber-400/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
                   : energy === 0
-                  ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 animate-pulse'
+                  ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300'
                   : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
               }`}
               title="الطاقة والاشتراكات"
             >
-              {isPlus ? <Crown className="w-3.5 h-3.5" /> : <Zap className="w-3.5 h-3.5" />}
-              <span>{isPlus ? '∞' : `${energy}/${maxEnergy}`}</span>
-              <span className="hidden sm:inline-flex items-center gap-0.5 text-sky-600 dark:text-sky-300 border-r border-slate-300 dark:border-slate-700 pr-1.5 mr-0.5">
-                <Gem className="w-3 h-3" />
-                <span>{gems}</span>
-              </span>
+              {isPlus ? <Crown className="w-3.5 h-3.5 shrink-0" /> : <Zap className="w-3.5 h-3.5 shrink-0" />}
+              <span>{isPlus ? '∞' : energy}</span>
             </button>
+          </div>
 
-            {/* Instant 1-Tap Light / Dark Mode Switcher */}
+          {/* Left Zone (Theme Toggle, Desktop Utilities & User Avatar) */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => void handleQuickThemeChange(isDark ? 'light' : 'dark')}
-              className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-amber-500 dark:text-sky-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              className="min-h-[36px] min-w-[36px] rounded-xl flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-amber-500 dark:text-sky-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
               aria-label={isDark ? 'تبديل إلى الوضع النهاري' : 'تبديل إلى الوضع الليلي'}
               title={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
             >
@@ -651,32 +664,39 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
 
             <button
               type="button"
-              onClick={() => setActiveTab('challenges')}
-              className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-amber-600 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              aria-label="التحدي الأسبوعي"
-            >
-              <Trophy className="w-4.5 h-4.5" />
-            </button>
-            <button
-              type="button"
               onClick={() => setActiveTab('notifications')}
-              className="relative min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="hidden sm:flex relative min-h-[36px] min-w-[36px] rounded-xl items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               aria-label="الإشعارات"
             >
-              <Bell className="w-4.5 h-4.5" />
+              <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 text-[10px] font-mono-num font-bold text-rose-600 dark:text-rose-400">
+                <span className="text-[10px] font-mono-num font-bold text-rose-600 dark:text-rose-400 mr-0.5">
                   {unreadCount}
                 </span>
               )}
             </button>
+
             <button
               type="button"
               onClick={() => setActiveTab('settings')}
-              className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="hidden md:flex min-h-[36px] min-w-[36px] rounded-xl items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               aria-label="الإعدادات"
             >
-              <Settings className="w-4.5 h-4.5" />
+              <Settings className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('account')}
+              className="rounded-xl hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+              aria-label="حسابي"
+            >
+              <UserAvatar
+                uid={profile.uid}
+                displayName={profile.displayName}
+                avatarId={profile.avatarId}
+                size="xs"
+              />
             </button>
           </div>
         </header>
@@ -686,7 +706,14 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
             <HomeView
               profile={profile}
               unreadNotifications={unreadCount}
+              completedStages={completedStages}
+              makeScopedStageId={makeScopedStageId}
               onNavigate={setActiveTab}
+              onOpenStage={(stageIdx) => {
+                setPendingStageIdx(stageIdx);
+                setActiveTab('exercises');
+                playFeedbackSound('tap', profile.soundEnabled);
+              }}
               onOpenRecharge={() => setEnergyModalOpen(true)}
             />
           )}
@@ -695,6 +722,8 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
             <ExercisesView
               profile={profile}
               completedStages={completedStages}
+              initialStageIdx={pendingStageIdx}
+              onClearInitialStage={() => setPendingStageIdx(null)}
               hasEnergy={hasEnergy}
               energy={energy}
               maxEnergy={maxEnergy}
@@ -732,6 +761,7 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
               profile={profile}
               challenges={challenges}
               onAdvanceChallenge={handleAdvanceChallenge}
+              onNavigate={setActiveTab}
             />
           )}
 
