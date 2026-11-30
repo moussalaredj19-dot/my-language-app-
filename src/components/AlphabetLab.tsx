@@ -264,6 +264,7 @@ export default function AlphabetLab({
             <div className="rounded-2xl bg-gradient-to-l from-[#081B3E] via-[#0F2A5F] to-emerald-900 text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <TalkingAvatar
+                  avatarId={profile.avatarId}
                   text={`${activeLetter.letter.split(' ')[0]}. ${activeLetter.exampleWord}`}
                   languageName={profile.targetLanguage}
                   speechRate={Math.max(0.75, profile.speechRate - 0.1)}
@@ -369,6 +370,7 @@ export default function AlphabetLab({
           >
             <div className="flex flex-wrap items-center justify-center gap-4">
               <TalkingAvatar
+                avatarId={profile.avatarId}
                 text={`${quizLetter.letter.split(' ')[0]}. ${quizLetter.exampleWord}`}
                 languageName={profile.targetLanguage}
                 speechRate={Math.max(0.75, profile.speechRate - 0.1)}
@@ -466,6 +468,7 @@ export default function AlphabetLab({
 
             <div className="flex items-center justify-center gap-4">
               <TalkingAvatar
+                avatarId={profile.avatarId}
                 text={`${quizLetter.letter.split(' ')[0]}. ${quizLetter.exampleWord}`}
                 languageName={profile.targetLanguage}
                 speechRate={Math.max(0.75, profile.speechRate - 0.1)}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Turtle, Volume2 } from 'lucide-react';
-import { getCharacterGenderFromAvatar } from '../data/avatars';
+import { getAvatarPreset } from '../data/avatars';
 import { speakText, subscribeSpeakingState } from '../lib/speech';
 import { CharacterGender, WelcomeCharacterSvg } from './WelcomeCharacters';
 
@@ -59,10 +59,11 @@ export default function TalkingAvatar({
     return () => window.clearInterval(id);
   }, [isTalking]);
 
-  const gender: CharacterGender = character || getCharacterGenderFromAvatar(avatarId);
+  const preset = getAvatarPreset(avatarId || 'boy');
+  const gender: CharacterGender = character || preset.gender;
 
   const dimCls =
-    size === 'sm' ? 'w-14 h-14' : size === 'lg' ? 'w-24 h-24' : 'w-20 h-20';
+    size === 'sm' ? 'w-16 h-16' : size === 'lg' ? 'w-24 h-24' : 'w-20 h-20';
 
   const palette = {
     emerald: {
@@ -81,16 +82,16 @@ export default function TalkingAvatar({
 
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <div className={`relative ${dimCls} shrink-0 flex items-center justify-center`}>
+      <div className={`relative ${dimCls} shrink-0 flex items-center justify-center avatar-stable-frame`}>
         {isTalking && (
           <>
             <span
               aria-hidden="true"
-              className={`absolute inset-0 rounded-full border-2 ${palette.ring} animate-avatar-ring`}
+              className={`absolute inset-0 rounded-full border-2 ${palette.ring} animate-avatar-ring pointer-events-none`}
             />
             <span
               aria-hidden="true"
-              className={`absolute inset-0 rounded-full border-2 ${palette.ring} animate-avatar-ring`}
+              className={`absolute inset-0 rounded-full border-2 ${palette.ring} animate-avatar-ring pointer-events-none`}
               style={{ animationDelay: '0.55s' }}
             />
           </>
@@ -99,18 +100,18 @@ export default function TalkingAvatar({
         <div
           className={`relative w-full h-full rounded-full bg-gradient-to-br ${palette.bg} border-2 ${
             isTalking ? palette.ring : 'border-slate-200 dark:border-slate-700'
-          } shadow-md flex items-center justify-center overflow-hidden transition-transform duration-200 ${
-            isTalking ? 'scale-105' : ''
-          }`}
+          } shadow-md flex items-center justify-center overflow-hidden`}
         >
           <WelcomeCharacterSvg
             gender={gender}
-            accessory={gender === 'girl' ? 'none' : 'none'}
-            pose={mood === 'celebrate' ? 'wave' : 'idle'}
+            accessory={preset.accessory}
+            pose={mood === 'celebrate' ? 'wave' : preset.accessory === 'notebook' ? 'notebook' : 'idle'}
             mood={mood}
             mouthStep={mouthStep}
             portraitOnly={mood !== 'celebrate'}
-            className="w-full h-full"
+            bgFrom={preset.bgFrom}
+            bgTo={preset.bgTo}
+            className="w-full h-full block"
           />
         </div>
       </div>

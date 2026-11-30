@@ -211,7 +211,7 @@ export default function AccountView({
                       : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
                   }`}
                 >
-                  <UserAvatar avatarId={preset.id} displayName={preset.label} size="xs" />
+                  <UserAvatar avatarId={preset.id} displayName={preset.label} size="md" />
                   <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-300 truncate w-full text-center">
                     {preset.label}
                   </span>

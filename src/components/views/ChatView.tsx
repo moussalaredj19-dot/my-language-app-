@@ -703,6 +703,7 @@ export default function ChatView({ profile, onPracticeTurn }: ChatViewProps) {
                 <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <TalkingAvatar
+                      avatarId={profile.avatarId}
                       text={lastHeardFriendText || undefined}
                       languageName={profile.targetLanguage}
                       speechRate={profile.speechRate}
@@ -829,6 +830,7 @@ export default function ChatView({ profile, onPracticeTurn }: ChatViewProps) {
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
                 <TalkingAvatar
+                  avatarId={profile.avatarId}
                   size="lg"
                   variant="sky"
                   label="مساحة محادثة الأصدقاء"
@@ -853,6 +855,7 @@ export default function ChatView({ profile, onPracticeTurn }: ChatViewProps) {
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <TalkingAvatar
+                avatarId={profile.avatarId}
                 languageName={profile.targetLanguage}
                 speechRate={profile.speechRate}
                 size="sm"

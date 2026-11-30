@@ -57,7 +57,7 @@
     opacity: 0.75;
   }
   100% {
-    transform: scale(1.42);
+    transform: scale(1.36);
     opacity: 0;
   }
 }
@@ -70,41 +70,64 @@
   animation: avatarSoundRing 1.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+/* Pure GPU-composited blink: zero DOM swaps, zero layout shift, zero page jump */
+@keyframes characterEyeBlink {
+  0%, 91%, 100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+
 @keyframes characterWave {
   0%, 100% {
     transform: rotate(0deg);
   }
   25% {
-    transform: rotate(-16deg);
+    transform: rotate(-13deg);
   }
   50% {
-    transform: rotate(10deg);
+    transform: rotate(9deg);
   }
   75% {
-    transform: rotate(-12deg);
+    transform: rotate(-10deg);
   }
 }
 
 @keyframes characterFloat {
   0%, 100% {
-    transform: translateY(0px);
+    transform: translate3d(0, 0px, 0);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translate3d(0, -3px, 0);
   }
 }
 
+.avatar-stable-frame {
+  contain: layout style paint;
+  overflow-anchor: none;
+}
+
+.animate-eye-blink {
+  animation: characterEyeBlink 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
 .animate-character-wave {
-  transform-box: fill-box;
-  transform-origin: 20% 85%;
-  animation: characterWave 1.2s ease-in-out infinite;
+  animation: characterWave 1.25s ease-in-out infinite;
+  will-change: transform;
 }
 
 .animate-character-float {
   animation: characterFloat 2.8s ease-in-out infinite;
+  will-change: transform;
+  contain: layout style paint;
+  overflow-anchor: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-eye-blink,
   .animate-character-wave,
   .animate-character-float,
   .animate-avatar-ring,
@@ -112,4 +135,3 @@
     animation: none;
   }
 }
-

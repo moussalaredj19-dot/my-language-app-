@@ -172,7 +172,7 @@ export default function OnboardingStep1({ initialData, onBack, onNext }: Onboard
                         : 'border-white/10 bg-white/5 hover:border-white/30'
                     }`}
                   >
-                    <UserAvatar avatarId={preset.id} displayName={preset.label} size="sm" />
+                    <UserAvatar avatarId={preset.id} displayName={preset.label} size="md" />
                     <span className="text-[10px] font-semibold text-slate-200 truncate w-full text-center">
                       {preset.label}
                     </span>

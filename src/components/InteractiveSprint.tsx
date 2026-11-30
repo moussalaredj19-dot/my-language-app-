@@ -186,13 +186,15 @@ export default function InteractiveSprint({
     const accuracy = Math.round((correctCount / Math.max(1, steps.length)) * 100);
     return (
       <section className="bg-white dark:bg-slate-900 border-2 border-emerald-200 dark:border-emerald-900 rounded-3xl p-6 sm:p-8 text-center space-y-6">
-        <div className="w-28 h-32 mx-auto animate-character-float">
-          <WelcomeCharacterSvg
-            gender="boy"
-            pose="wave"
-            mood="celebrate"
-            ariaLabel="الولد يحييك ويشجعك على الاستمرار"
-          />
+        <div className="w-28 h-32 mx-auto overflow-hidden avatar-stable-frame">
+          <div className="w-full h-full animate-character-float">
+            <WelcomeCharacterSvg
+              gender="boy"
+              pose="wave"
+              mood="celebrate"
+              ariaLabel="الولد يحييك ويشجعك على الاستمرار"
+            />
+          </div>
         </div>
         <div className="space-y-1.5">
           <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">

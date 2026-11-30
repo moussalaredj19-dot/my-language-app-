@@ -1582,13 +1582,15 @@ export default function ExercisesView({
           className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-emerald-400/70 p-6 text-center space-y-4 shadow-2xl">
-            <div className="w-28 h-32 mx-auto animate-character-float">
-              <WelcomeCharacterSvg
-                gender="boy"
-                pose="wave"
-                mood="celebrate"
-                ariaLabel="الولد يحييك ويشجعك على الاستمرار"
-              />
+            <div className="w-28 h-32 mx-auto overflow-hidden avatar-stable-frame">
+              <div className="w-full h-full animate-character-float">
+                <WelcomeCharacterSvg
+                  gender="boy"
+                  pose="wave"
+                  mood="celebrate"
+                  ariaLabel="الولد يحييك ويشجعك على الاستمرار"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">

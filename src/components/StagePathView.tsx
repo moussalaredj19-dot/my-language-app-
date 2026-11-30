@@ -32,28 +32,36 @@ function PathCompanionIllustration({ variant }: { variant: number }) {
   const kind = variant % 4;
   if (kind === 0) {
     return (
-      <div className="w-16 h-18 sm:w-24 sm:h-26 animate-character-float">
-        <WelcomeCharacterSvg gender="boy" pose="notebook" accessory="headphones" />
+      <div className="w-20 h-24 sm:w-24 sm:h-28 overflow-hidden avatar-stable-frame">
+        <div className="w-full h-full animate-character-float">
+          <WelcomeCharacterSvg gender="boy" pose="notebook" accessory="headphones" />
+        </div>
       </div>
     );
   }
   if (kind === 1) {
     return (
-      <div className="w-16 h-18 sm:w-24 sm:h-26 animate-character-float">
-        <WelcomeCharacterSvg gender="girl" pose="wave" mood="celebrate" />
+      <div className="w-20 h-24 sm:w-24 sm:h-28 overflow-hidden avatar-stable-frame">
+        <div className="w-full h-full animate-character-float">
+          <WelcomeCharacterSvg gender="girl" pose="wave" mood="celebrate" />
+        </div>
       </div>
     );
   }
   if (kind === 2) {
     return (
-      <div className="w-16 h-18 sm:w-24 sm:h-26 animate-character-float">
-        <WelcomeCharacterSvg gender="boy" pose="wave" mood="celebrate" />
+      <div className="w-20 h-24 sm:w-24 sm:h-28 overflow-hidden avatar-stable-frame">
+        <div className="w-full h-full animate-character-float">
+          <WelcomeCharacterSvg gender="boy" pose="wave" mood="celebrate" />
+        </div>
       </div>
     );
   }
   return (
-    <div className="w-16 h-18 sm:w-24 sm:h-26 animate-character-float">
-      <WelcomeCharacterSvg gender="girl" pose="trophy" mood="celebrate" />
+    <div className="w-20 h-24 sm:w-24 sm:h-28 overflow-hidden avatar-stable-frame">
+      <div className="w-full h-full animate-character-float">
+        <WelcomeCharacterSvg gender="girl" pose="trophy" mood="celebrate" />
+      </div>
     </div>
   );
 }

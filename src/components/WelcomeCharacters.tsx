@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
 import { ArrowLeft, Sparkles, Volume2 } from 'lucide-react';
 import { speakText } from '../lib/speech';
 
@@ -19,6 +19,10 @@ interface WelcomeCharacterSvgProps {
   ariaLabel?: string;
 }
 
+/**
+ * High-detail studio-illustrated cartoon Boy & Girl matching the welcome screen classroom scene,
+ * with shaded faces, layered hair, expressive eyes, real 5-finger hands, and zero-shift CSS blinking.
+ */
 export function WelcomeCharacterSvg({
   gender,
   accessory = 'none',
@@ -28,393 +32,623 @@ export function WelcomeCharacterSvg({
   portraitOnly = false,
   bgFrom,
   bgTo,
-  className = 'w-full h-full',
+  className = 'w-full h-full block',
   ariaLabel,
 }: WelcomeCharacterSvgProps) {
-  const [blinking, setBlinking] = useState(false);
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      setBlinking(true);
-      window.setTimeout(() => setBlinking(false), 145);
-    }, 3400);
-    return () => window.clearInterval(intervalId);
-  }, []);
-
+  const rawUid = useId();
+  const uid = rawUid.replace(/:/g, '');
   const isGirl = gender === 'girl';
+
   const defaultBgFrom = isGirl ? '#fdf2f8' : '#fefce8';
   const defaultBgTo = isGirl ? '#fbcfe8' : '#bae6fd';
-  const gradId = `wc-${gender}-${accessory}-${portraitOnly ? 'p' : 'f'}`;
+
+  const bgGradId = `bg-${uid}`;
+  const skinGradId = `sk-${uid}`;
+  const hairGradId = `hr-${uid}`;
+  const outfitGradId = `of-${uid}`;
+  const cheekGradId = `ck-${uid}`;
+
+  const outline = '#361D12';
 
   const renderMouth = (cy: number) => {
     if (mouthStep === 1) {
-      return <ellipse cx="60" cy={cy} rx="5.5" ry="3.2" fill="#9f1239" />;
+      return <ellipse cx="70" cy={cy} rx="5.5" ry="3.2" fill="#881337" stroke={outline} strokeWidth="1.5" />;
     }
     if (mouthStep === 2) {
-      return <ellipse cx="60" cy={cy + 0.5} rx="6.5" ry="4.8" fill="#9f1239" />;
+      return (
+        <g>
+          <ellipse cx="70" cy={cy + 0.5} rx="6.8" ry="5" fill="#881337" stroke={outline} strokeWidth="1.5" />
+          <ellipse cx="70" cy={cy + 3.2} rx="4" ry="1.8" fill="#FB7185" />
+        </g>
+      );
     }
     if (mouthStep === 3) {
-      return <ellipse cx="60" cy={cy} rx="4.2" ry="4.2" fill="#9f1239" />;
-    }
-    if (mood === 'celebrate') {
-      return (
-        <path
-          d={`M 51 ${cy - 2} Q 60 ${cy + 9} 69 ${cy - 2} Z`}
-          fill="#9f1239"
-          stroke="#7c2d12"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      );
+      return <ellipse cx="70" cy={cy} rx="4.4" ry="4.4" fill="#881337" stroke={outline} strokeWidth="1.5" />;
     }
     if (mood === 'encourage') {
       return (
         <path
-          d={`M 53 ${cy + 1} Q 60 ${cy - 1} 67 ${cy + 1}`}
+          d={`M 62 ${cy + 1} Q 70 ${cy - 1.5} 78 ${cy + 1}`}
           fill="none"
-          stroke="#7c2d12"
-          strokeWidth="2.4"
+          stroke={outline}
+          strokeWidth="2.2"
           strokeLinecap="round"
         />
       );
     }
+    // Natural joyful open smile with teeth & tongue matching the welcome illustration
     return (
-      <path
-        d={`M 52 ${cy - 1} Q 60 ${cy + 6} 68 ${cy - 1}`}
-        fill="none"
-        stroke="#7c2d12"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
+      <g>
+        <path
+          d={`M 60 ${cy - 1.8} Q 70 ${cy + 10.5} 80 ${cy - 1.8} Q 70 ${cy - 0.5} 60 ${cy - 1.8} Z`}
+          fill="#7F1D2E"
+          stroke={outline}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <path d={`M 62.5 ${cy - 1.2} Q 70 ${cy + 1.5} 77.5 ${cy - 1.2} L 76.2 ${cy + 1.2} Q 70 ${cy + 2.2} 63.8 ${cy + 1.2} Z`} fill="#FFFFFF" />
+        <ellipse cx="70" cy={cy + 4.3} rx="4.4" ry="2.1" fill="#F47280" />
+      </g>
     );
   };
 
+  // Detailed open 5-finger waving hand (used for raised cheering hand)
+  const renderOpenWavingHand = (cx: number, cy: number, flip = false) => (
+    <g transform={`translate(${cx}, ${cy}) ${flip ? 'scale(-1, 1)' : ''}`}>
+      {/* Wrist & Forearm junction */}
+      <path
+        d="M -4 8 L -5 2 Q -9 0 -10 -4 C -10.5 -6.5 -7.5 -7.5 -5.5 -4.5 L -4 -2 L -4.5 -10 C -4.5 -12.5 -1.5 -12.8 -1 -10 L 0 -3 L 1.5 -12 C 1.8 -14.5 4.8 -14.2 4.8 -11.5 L 4.2 -3 L 6.5 -10.5 C 7 -12.8 9.8 -12 9.4 -9.5 L 7.5 -2 L 10.2 -6.5 C 11 -8.5 13.5 -7.2 12.2 -4.8 L 8.2 4 C 7 7 4 8.5 1 8.5 Z"
+        fill={`url(#${skinGradId})`}
+        stroke={outline}
+        strokeWidth="1.45"
+        strokeLinejoin="round"
+      />
+      {/* Subtle palm crease */}
+      <path d="M -2 2 Q 2 0.5 5 2.5" fill="none" stroke="#C97D56" strokeWidth="1" strokeLinecap="round" />
+    </g>
+  );
+
+  // Detailed gripping 5-finger hand for holding notebook
+  const renderNotebookGripHand = (side: 'left' | 'right', x: number, y: number) => {
+    const dir = side === 'left' ? 1 : -1;
+    return (
+      <g transform={`translate(${x}, ${y}) scale(${dir}, 1)`}>
+        {/* Palm backing */}
+        <ellipse cx="0" cy="0" rx="5.5" ry="6.2" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.4" />
+        {/* Thumb */}
+        <path
+          d="M 1 -5 C 4 -7 7 -5 5.5 -2.5 L 2 -1.5"
+          fill={`url(#${skinGradId})`}
+          stroke={outline}
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+        {/* 4 Curled gripping fingers clearly separated */}
+        <rect x="2.2" y="-3.2" width="6.2" height="2.6" rx="1.3" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.25" />
+        <rect x="2.6" y="-0.6" width="6.6" height="2.6" rx="1.3" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.25" />
+        <rect x="2.4" y="2.0" width="6.2" height="2.6" rx="1.3" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.25" />
+        <rect x="1.8" y="4.5" width="5.4" height="2.4" rx="1.2" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.25" />
+      </g>
+    );
+  };
+
+  // Girl's iconic clasped 5-finger hands in front of chest (exact match to welcome classroom image!)
+  const renderGirlClaspedHands = (cx: number, cy: number) => (
+    <g transform={`translate(${cx}, ${cy})`}>
+      {/* Left & Right white blouse sleeves coming inward */}
+      <path
+        d="M -24 14 Q -17 7 -9 4"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="9.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M -24 14 Q -17 7 -9 4"
+        fill="none"
+        stroke={outline}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity="0.35"
+      />
+      <path
+        d="M 24 14 Q 17 7 9 4"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="9.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 24 14 Q 17 7 9 4"
+        fill="none"
+        stroke={outline}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity="0.35"
+      />
+      {/* Left palm & thumb */}
+      <ellipse cx="-3.5" cy="1.5" rx="6.5" ry="7.8" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.45" />
+      {/* Right palm */}
+      <ellipse cx="3.8" cy="1.5" rx="6.5" ry="7.8" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.45" />
+      {/* Clasped interlaced fingers (clear, crisp finger contours) */}
+      <rect x="-4.5" y="-5.5" width="8.5" height="2.8" rx="1.4" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.3" />
+      <rect x="-5.0" y="-2.5" width="9.5" height="2.9" rx="1.4" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.3" />
+      <rect x="-4.8" y="0.5" width="9.5" height="2.9" rx="1.4" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.3" />
+      <rect x="-4.2" y="3.5" width="8.4" height="2.8" rx="1.4" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.3" />
+      {/* Thumbs resting upward together */}
+      <path d="M -3.5 -5.5 C -4 -9.5 -0.5 -10.5 0 -6.2" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.35" />
+      <path d="M 3.5 -5.5 C 4 -9.5 0.5 -10.5 0 -6.2" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.35" />
+    </g>
+  );
+
+  // Realistic spiral notebook
+  const renderSpiralNotebook = (x: number, y: number, rotateDeg = -8) => (
+    <g transform={`translate(${x}, ${y}) rotate(${rotateDeg})`}>
+      <rect x="0" y="3" width="26" height="31" rx="3" fill="#CBD5E1" stroke={outline} strokeWidth="1.4" />
+      <rect x="1.5" y="1" width="25.5" height="30.5" rx="3" fill="#FFFFFF" stroke={outline} strokeWidth="1.5" />
+      {/* Spiral rings on top */}
+      {[4, 8.5, 13, 17.5, 22].map((rx) => (
+        <path
+          key={rx}
+          d={`M ${rx} -1.5 C ${rx - 1} 1, ${rx + 1} 3.5, ${rx + 2} 1.5`}
+          fill="none"
+          stroke="#475569"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      ))}
+      <line x1="5.5" y1="9" x2="21.5" y2="9" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="5.5" y1="14.5" x2="21.5" y2="14.5" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="5.5" y1="20" x2="18.5" y2="20" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="5.5" y1="25" x2="15" y2="25" stroke="#10B981" strokeWidth="1.6" strokeLinecap="round" />
+    </g>
+  );
+
+  const renderSharedDefs = () => (
+    <defs>
+      <linearGradient id={bgGradId} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor={bgFrom || defaultBgFrom} />
+        <stop offset="100%" stopColor={bgTo || defaultBgTo} />
+      </linearGradient>
+      <radialGradient id={skinGradId} cx="42%" cy="35%" r="68%">
+        <stop offset="0%" stopColor="#FFE4CE" />
+        <stop offset="68%" stopColor="#FAD0B0" />
+        <stop offset="100%" stopColor="#E9A87E" />
+      </radialGradient>
+      <linearGradient id={hairGradId} x1="0" y1="0" x2="0.4" y2="1">
+        <stop offset="0%" stopColor="#854D2F" />
+        <stop offset="55%" stopColor="#5E311A" />
+        <stop offset="100%" stopColor="#3F1F10" />
+      </linearGradient>
+      <linearGradient id={outfitGradId} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={isGirl ? '#F16A82' : '#F8C446'} />
+        <stop offset="100%" stopColor={isGirl ? '#CE3B56' : '#DC9714'} />
+      </linearGradient>
+      <radialGradient id={cheekGradId} cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#F46B7D" stopOpacity="0.6" />
+        <stop offset="100%" stopColor="#F46B7D" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+  );
+
+  // Expressive Eyes with pure CSS GPU-composited blinking (NO DOM swaps, NO fill-box!)
+  const renderEyes = (eyeY: number) => (
+    <g
+      className="animate-eye-blink"
+      style={{ transformOrigin: `70px ${eyeY}px` }}
+    >
+      {/* Left Eye */}
+      <ellipse cx="57" cy={eyeY} rx="5.1" ry="5.6" fill="#FFFFFF" stroke={outline} strokeWidth="1.2" />
+      <circle cx="57.6" cy={eyeY + 0.3} r="3.6" fill="#633319" />
+      <circle cx="57.8" cy={eyeY + 0.4} r="2.1" fill="#231007" />
+      <circle cx="56.2" cy={eyeY - 1.3} r="1.45" fill="#FFFFFF" />
+      <circle cx="59.2" cy={eyeY + 1.5} r="0.7" fill="#FFFFFF" />
+      {/* Almond Upper Lash Arc */}
+      <path
+        d={
+          isGirl
+            ? `M 50.8 ${eyeY - 2} Q 57 ${eyeY - 7} 62.6 ${eyeY - 2.2}`
+            : `M 51.5 ${eyeY - 2.2} Q 57 ${eyeY - 6.8} 62.5 ${eyeY - 2.2}`
+        }
+        fill="none"
+        stroke="#271209"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+
+      {/* Right Eye */}
+      <ellipse cx="83" cy={eyeY} rx="5.1" ry="5.6" fill="#FFFFFF" stroke={outline} strokeWidth="1.2" />
+      <circle cx="82.4" cy={eyeY + 0.3} r="3.6" fill="#633319" />
+      <circle cx="82.2" cy={eyeY + 0.4} r="2.1" fill="#231007" />
+      <circle cx="80.8" cy={eyeY - 1.3} r="1.45" fill="#FFFFFF" />
+      <circle cx="83.8" cy={eyeY + 1.5} r="0.7" fill="#FFFFFF" />
+      <path
+        d={
+          isGirl
+            ? `M 77.4 ${eyeY - 2.2} Q 83 ${eyeY - 7} 89.2 ${eyeY - 2}`
+            : `M 77.5 ${eyeY - 2.2} Q 83 ${eyeY - 6.8} 88.5 ${eyeY - 2.2}`
+        }
+        fill="none"
+        stroke="#271209"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </g>
+  );
+
+  // Chest-up high-detail bust portrait (shows clear face AND real 5-finger hands in every avatar!)
   if (portraitOnly) {
+    const isBoyWaving = !isGirl && (pose === 'wave' || mood === 'celebrate');
     return (
       <svg
-        viewBox="0 0 120 120"
+        viewBox="0 0 140 140"
         className={className}
         aria-label={ariaLabel}
         aria-hidden={!ariaLabel}
       >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={bgFrom || defaultBgFrom} />
-            <stop offset="100%" stopColor={bgTo || defaultBgTo} />
-          </linearGradient>
-        </defs>
-        <rect width="120" height="120" fill={`url(#${gradId})`} />
-        <circle cx="98" cy="22" r="22" fill="rgba(255,255,255,0.28)" />
+        {renderSharedDefs()}
+        <rect width="140" height="140" fill={`url(#${bgGradId})`} />
+        <circle cx="114" cy="24" r="28" fill="rgba(255,255,255,0.32)" />
+        <circle cx="24" cy="118" r="24" fill="rgba(255,255,255,0.18)" />
 
         {/* Back hair for Girl */}
         {isGirl && (
           <path
-            d="M 27 56 C 24 80, 29 102, 40 108 L 80 108 C 91 102, 96 80, 93 56 C 90 25, 30 25, 27 56 Z"
-            fill="#5C3317"
+            d="M 35 60 C 31 86, 36 108, 46 116 L 94 116 C 104 108, 109 86, 105 60 C 101 25, 39 25, 35 60 Z"
+            fill="#4B2513"
+            stroke={outline}
+            strokeWidth="1.8"
           />
         )}
 
-        {/* Outfit & White Collar */}
+        {/* Shoulders & Outfit */}
         {isGirl ? (
           <g>
-            {/* White blouse sleeves & shoulders */}
-            <path d="M 18 120 C 21 90, 99 90, 102 120 Z" fill="#FFFFFF" />
-            {/* Pink sweater vest */}
-            <path d="M 33 120 C 35 92, 85 92, 87 120 Z" fill="#F43F5E" />
-            <path d="M 46 92 L 60 105 L 74 92" fill="none" stroke="#E11D48" strokeWidth="3" strokeLinecap="round" />
-            {/* White pointed collar */}
-            <polygon points="44,90 58,98 51,105" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
-            <polygon points="76,90 62,98 69,105" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
+            {/* White blouse shoulders */}
+            <path d="M 24 140 C 27 100, 113 100, 116 140 Z" fill="#FFFFFF" stroke={outline} strokeWidth="1.7" />
+            {/* Coral-pink sweater vest */}
+            <path d="M 41 140 C 43 102, 97 102, 99 140 Z" fill={`url(#${outfitGradId})`} stroke={outline} strokeWidth="1.6" />
+            <path d="M 55 101 L 70 115 L 85 101" fill="none" stroke="#B92D47" strokeWidth="2.4" strokeLinecap="round" />
+            {/* Crisp white pointed shirt collar */}
+            <polygon points="53,99 69,108 61,115" fill="#FFFFFF" stroke={outline} strokeWidth="1.35" strokeLinejoin="round" />
+            <polygon points="87,99 71,108 79,115" fill="#FFFFFF" stroke={outline} strokeWidth="1.35" strokeLinejoin="round" />
           </g>
         ) : (
           <g>
-            {/* Yellow sweater */}
-            <path d="M 18 120 C 21 90, 99 90, 102 120 Z" fill="#FACC15" />
-            <path d="M 44 91 Q 60 105 76 91" fill="none" stroke="#CA8A04" strokeWidth="3" strokeLinecap="round" />
-            {/* White shirt collar */}
-            <polygon points="44,89 59,97 51,104" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
-            <polygon points="76,89 61,97 69,104" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
+            {/* Yellow V-neck sweater */}
+            <path d="M 24 140 C 27 100, 113 100, 116 140 Z" fill={`url(#${outfitGradId})`} stroke={outline} strokeWidth="1.7" />
+            <path d="M 54 101 Q 70 116 86 101" fill="none" stroke="#C6800E" strokeWidth="2.4" strokeLinecap="round" />
+            {/* Crisp white pointed shirt collar */}
+            <polygon points="53,98 69,107 61,114" fill="#FFFFFF" stroke={outline} strokeWidth="1.35" strokeLinejoin="round" />
+            <polygon points="87,98 71,107 79,114" fill="#FFFFFF" stroke={outline} strokeWidth="1.35" strokeLinejoin="round" />
           </g>
         )}
 
-        {/* Neck */}
-        <rect x="51" y="75" width="18" height="17" rx="8" fill="#FCD5B5" />
+        {/* Neck & Chin Shadow */}
+        <rect x="61" y="83" width="18" height="20" rx="8" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.5" />
+        <ellipse cx="70" cy="86" rx="9" ry="4" fill="#D48B62" opacity="0.55" />
 
-        {/* Ears */}
-        <circle cx="31" cy="57" r="6" fill="#FCD5B5" />
-        <circle cx="89" cy="57" r="6" fill="#FCD5B5" />
+        {/* Ears with inner curve */}
+        <circle cx="38.5" cy="63" r="7" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.6" />
+        <path d="M 37 60 Q 39.5 63 37.5 66" fill="none" stroke="#C57B56" strokeWidth="1.3" strokeLinecap="round" />
+        <circle cx="101.5" cy="63" r="7" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.6" />
+        <path d="M 103 60 Q 100.5 63 102.5 66" fill="none" stroke="#C57B56" strokeWidth="1.3" strokeLinecap="round" />
 
-        {/* Face */}
-        <ellipse cx="60" cy="55" rx="27" ry="26" fill="#FCD5B5" />
+        {/* Head */}
+        <ellipse cx="70" cy="60" rx="30" ry="28.5" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.7" />
 
         {/* Rosy Cheeks */}
-        <ellipse cx="41" cy="63" rx="5" ry="3" fill="#FB7185" opacity="0.45" />
-        <ellipse cx="79" cy="63" rx="5" ry="3" fill="#FB7185" opacity="0.45" />
+        <ellipse cx="49" cy="69" rx="7" ry="4.4" fill={`url(#${cheekGradId})`} />
+        <ellipse cx="91" cy="69" rx="7" ry="4.4" fill={`url(#${cheekGradId})`} />
 
-        {/* Hair Front & Headband */}
+        {/* Subtle Sculpted Nose */}
+        <path d="M 69.5 61 Q 72.8 65.5 68.5 67.5" fill="none" stroke="#BF734D" strokeWidth="1.7" strokeLinecap="round" />
+
+        {/* Layered Hair & Headband */}
         {isGirl ? (
           <g>
             <path
-              d="M 32 52 C 32 24, 88 24, 88 52 C 78 39, 64 36, 56 44 C 48 37, 38 42, 32 52 Z"
-              fill="#6B3A24"
+              d="M 38 56 C 38 25, 102 25, 102 56 C 92 43, 78 39, 68 48 C 58 39, 46 44, 38 56 Z"
+              fill={`url(#${hairGradId})`}
+              stroke={outline}
+              strokeWidth="1.7"
+              strokeLinejoin="round"
             />
-            {/* Pink Headband matching welcome image */}
+            {/* Hair highlights */}
+            <path d="M 48 40 Q 62 32 76 37" fill="none" stroke="#9B5F3D" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+            {/* Signature Coral-Pink Headband */}
             <path
-              d="M 33 44 C 42 26, 78 26, 87 44"
-              fill="none"
-              stroke="#F472B6"
-              strokeWidth="6.5"
-              strokeLinecap="round"
+              d="M 39 48 C 48 25, 92 25, 101 48 C 94 35, 82 30, 70 30 C 58 30, 46 35, 39 48 Z"
+              fill="#EA7295"
+              stroke={outline}
+              strokeWidth="1.6"
+              strokeLinejoin="round"
             />
+            <path d="M 52 33 Q 70 28 88 33" fill="none" stroke="#FAD0DF" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
           </g>
         ) : (
-          <path
-            d="M 31 52 C 30 22, 88 20, 90 51 C 84 40, 74 35, 64 41 C 55 34, 42 36, 31 52 Z"
-            fill="#6B3A24"
-          />
+          <g>
+            <path
+              d="M 37 56 C 35 28, 56 17, 74 20 C 86 16, 103 28, 103 55 C 96 43, 86 38, 75 45 C 66 37, 50 40, 37 56 Z"
+              fill={`url(#${hairGradId})`}
+              stroke={outline}
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+            />
+            {/* Tousled top tufts matching welcome Boy */}
+            <path d="M 48 27 Q 58 20 68 24" fill="none" stroke="#9B5F3D" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+            <path d="M 74 23 Q 84 20 92 28" fill="none" stroke="#9B5F3D" strokeWidth="1.8" strokeLinecap="round" opacity="0.65" />
+          </g>
         )}
 
         {/* Eyebrows */}
-        <path d="M 43 46 Q 48 43 53 46" fill="none" stroke="#4A2511" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M 67 46 Q 72 43 77 46" fill="none" stroke="#4A2511" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M 50 51 Q 56.5 47 62.5 50.5" fill="none" stroke="#3B1D0E" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M 77.5 50.5 Q 83.5 47 90 51" fill="none" stroke="#3B1D0E" strokeWidth="2.4" strokeLinecap="round" />
 
-        {/* Blinking Eyes */}
-        {blinking ? (
-          <>
-            <path d="M 43 56 Q 48 59 53 56" stroke="#29170D" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-            <path d="M 67 56 Q 72 59 77 56" stroke="#29170D" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-          </>
-        ) : (
-          <>
-            <ellipse cx="48" cy="56" rx="4.2" ry="4.6" fill="#FFFFFF" />
-            <ellipse cx="72" cy="56" rx="4.2" ry="4.6" fill="#FFFFFF" />
-            <circle cx="48.5" cy="56" r="3.1" fill="#3E2012" />
-            <circle cx="72.5" cy="56" r="3.1" fill="#3E2012" />
-            <circle cx="49.7" cy="54.7" r="1.2" fill="#FFFFFF" />
-            <circle cx="73.7" cy="54.7" r="1.2" fill="#FFFFFF" />
-          </>
-        )}
+        {/* Expressive Eyes with zero-shift CSS blink */}
+        {renderEyes(60)}
 
         {/* Mouth */}
-        {renderMouth(68)}
+        {renderMouth(75)}
 
         {/* Accessories */}
         {accessory === 'glasses' && (
-          <g fill="none" stroke="#0f172a" strokeWidth="2.2">
-            <circle cx="48" cy="56" r="7.5" />
-            <circle cx="72" cy="56" r="7.5" />
-            <line x1="55.5" y1="56" x2="64.5" y2="56" />
+          <g fill="none" stroke="#1E293B" strokeWidth="2.3">
+            <circle cx="57" cy="60" r="8.5" />
+            <circle cx="83" cy="60" r="8.5" />
+            <line x1="65.5" y1="60" x2="74.5" y2="60" />
           </g>
         )}
         {accessory === 'headphones' && (
           <g>
             <path
-              d="M 27 56 C 27 20, 93 20, 93 56"
+              d="M 34 62 C 34 21, 106 21, 106 62"
               fill="none"
-              stroke={isGirl ? '#EC4899' : '#10B981'}
-              strokeWidth="5"
+              stroke={isGirl ? '#EC4899' : '#059669'}
+              strokeWidth="5.5"
               strokeLinecap="round"
             />
-            <rect x="22" y="48" width="8" height="17" rx="4" fill={isGirl ? '#EC4899' : '#10B981'} />
-            <rect x="90" y="48" width="8" height="17" rx="4" fill={isGirl ? '#EC4899' : '#10B981'} />
+            <rect x="28" y="52" width="10" height="21" rx="5" fill={isGirl ? '#EC4899' : '#059669'} stroke={outline} strokeWidth="1.4" />
+            <rect x="102" y="52" width="10" height="21" rx="5" fill={isGirl ? '#EC4899' : '#059669'} stroke={outline} strokeWidth="1.4" />
           </g>
         )}
-        {accessory === 'notebook' && (
-          <g transform="translate(80, 82) rotate(-10)">
-            <rect x="0" y="0" width="22" height="26" rx="3" fill="#FFFFFF" stroke="#475569" strokeWidth="1.8" />
-            <line x1="5" y1="7" x2="17" y2="7" stroke="#94A3B8" strokeWidth="1.8" />
-            <line x1="5" y1="13" x2="17" y2="13" stroke="#94A3B8" strokeWidth="1.8" />
-            <line x1="5" y1="19" x2="14" y2="19" stroke="#94A3B8" strokeWidth="1.8" />
+
+        {/* Real 5-finger hands right in the bust portrait! */}
+        {isGirl ? (
+          renderGirlClaspedHands(70, 125)
+        ) : isBoyWaving ? (
+          <g>
+            <g
+              className="animate-character-wave"
+              style={{ transformOrigin: '104px 124px' }}
+            >
+              <path d="M 102 126 Q 114 114 117 98" fill="none" stroke="#F4B832" strokeWidth="10" strokeLinecap="round" />
+              <path d="M 102 126 Q 114 114 117 98" fill="none" stroke={outline} strokeWidth="1.5" strokeLinecap="round" opacity="0.5" />
+              {renderOpenWavingHand(118, 92)}
+            </g>
+            {accessory === 'notebook' && renderSpiralNotebook(30, 106, -8)}
+          </g>
+        ) : (
+          <g>
+            {renderSpiralNotebook(56, 106, -5)}
+            {renderNotebookGripHand('left', 55, 125)}
+            {renderNotebookGripHand('right', 85, 124)}
           </g>
         )}
       </svg>
     );
   }
 
-  // Full animated character illustration (for celebrations, path companions, talking coach)
+  // Full animated character illustration (for celebrations, path companions, TalkingAvatar celebrate)
   return (
     <svg
-      viewBox="0 0 120 132"
+      viewBox="0 0 140 152"
       className={className}
       aria-label={ariaLabel}
       aria-hidden={!ariaLabel}
     >
+      {renderSharedDefs()}
+
       {/* Ground shadow */}
-      <ellipse cx="60" cy="124" rx="32" ry="6" fill="rgba(15, 23, 42, 0.14)" />
+      <ellipse cx="70" cy="143" rx="34" ry="6.5" fill="rgba(15, 23, 42, 0.14)" />
 
       {/* Back Hair for Girl */}
       {isGirl && (
         <path
-          d="M 32 48 C 28 70, 34 86, 44 90 L 76 90 C 86 86, 92 70, 88 48 C 85 20, 35 20, 32 48 Z"
-          fill="#5C3317"
+          d="M 40 54 C 35 78, 41 96, 51 102 L 89 102 C 99 96, 105 78, 100 54 C 96 22, 44 22, 40 54 Z"
+          fill="#4B2513"
+          stroke={outline}
+          strokeWidth="1.7"
         />
       )}
 
-      {/* Lower Body (Pants / Skirt) */}
+      {/* Lower Body (Pleated Slate Skirt or Jeans) */}
       {isGirl ? (
-        <path d="M 39 102 L 81 102 L 86 121 L 34 121 Z" fill="#475569" />
-      ) : (
         <g>
-          <rect x="42" y="102" width="15" height="20" rx="5" fill="#475569" />
-          <rect x="63" y="102" width="15" height="20" rx="5" fill="#475569" />
-        </g>
-      )}
-
-      {/* Left Arm (stationary or holding notebook) */}
-      {pose === 'notebook' ? (
-        <g>
-          <path d="M 37 78 Q 28 92 43 96" fill="none" stroke={isGirl ? '#FFFFFF' : '#FACC15'} strokeWidth="9" strokeLinecap="round" />
-          <circle cx="44" cy="96" r="5" fill="#FCD5B5" />
+          <path d="M 48 114 L 92 114 L 98 139 L 42 139 Z" fill="#4C647B" stroke={outline} strokeWidth="1.6" strokeLinejoin="round" />
+          <line x1="60" y1="115" x2="57" y2="138" stroke="#374C61" strokeWidth="1.5" />
+          <line x1="70" y1="115" x2="70" y2="138" stroke="#374C61" strokeWidth="1.5" />
+          <line x1="80" y1="115" x2="83" y2="138" stroke="#374C61" strokeWidth="1.5" />
         </g>
       ) : (
         <g>
-          <path d="M 37 78 Q 27 90 32 101" fill="none" stroke={isGirl ? '#FFFFFF' : '#FACC15'} strokeWidth="9" strokeLinecap="round" />
-          <circle cx="32" cy="102" r="5" fill="#FCD5B5" />
+          <rect x="49" y="114" width="18" height="25" rx="6" fill="#4C647B" stroke={outline} strokeWidth="1.6" />
+          <rect x="73" y="114" width="18" height="25" rx="6" fill="#4C647B" stroke={outline} strokeWidth="1.6" />
+          <line x1="58" y1="116" x2="58" y2="137" stroke="#374C61" strokeWidth="1.3" />
+          <line x1="82" y1="116" x2="82" y2="137" stroke="#374C61" strokeWidth="1.3" />
         </g>
       )}
 
-      {/* Right Arm (animated waving when pose === 'wave' or mood === 'celebrate'!) */}
+      {/* Left Arm & Real Hand (when not Girl clasped pose) */}
+      {!(isGirl && pose === 'idle' && mood !== 'celebrate') && (
+        pose === 'notebook' ? (
+          <g>
+            <path d="M 46 88 Q 34 102 48 108" fill="none" stroke={isGirl ? '#FFFFFF' : '#F4B832'} strokeWidth="10" strokeLinecap="round" />
+            <path d="M 46 88 Q 34 102 48 108" fill="none" stroke={outline} strokeWidth="1.4" strokeLinecap="round" opacity="0.45" />
+          </g>
+        ) : (
+          <g>
+            <path d="M 46 88 Q 34 102 38 114" fill="none" stroke={isGirl ? '#FFFFFF' : '#F4B832'} strokeWidth="10" strokeLinecap="round" />
+            <path d="M 46 88 Q 34 102 38 114" fill="none" stroke={outline} strokeWidth="1.4" strokeLinecap="round" opacity="0.45" />
+            {renderOpenWavingHand(37, 118, true)}
+          </g>
+        )
+      )}
+
+      {/* Right Arm & Real 5-Finger Waving Hand / Trophy Hand */}
       {pose === 'wave' || mood === 'celebrate' ? (
-        <g className="animate-character-wave">
+        <g
+          className="animate-character-wave"
+          style={{ transformOrigin: '94px 89px' }}
+        >
           <path
-            d="M 82 78 Q 98 62 99 42"
+            d="M 94 89 Q 112 72 114 50"
             fill="none"
-            stroke={isGirl ? '#FFFFFF' : '#FACC15'}
-            strokeWidth="9"
+            stroke={isGirl ? '#FFFFFF' : '#F4B832'}
+            strokeWidth="10.5"
             strokeLinecap="round"
           />
-          <circle cx="99" cy="40" r="5.5" fill="#FCD5B5" />
-          {/* Little sparkle lines around waving hand */}
-          <path d="M 107 34 L 111 31" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M 108 42 L 113 42" stroke="#10B981" strokeWidth="2.2" strokeLinecap="round" />
+          <path
+            d="M 94 89 Q 112 72 114 50"
+            fill="none"
+            stroke={outline}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            opacity="0.45"
+          />
+          {renderOpenWavingHand(115, 43)}
+          <path d="M 127 32 L 132 28" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M 129 42 L 135 42" stroke="#10B981" strokeWidth="2.2" strokeLinecap="round" />
         </g>
       ) : pose === 'trophy' ? (
         <g>
           <path
-            d="M 82 78 Q 94 72 95 58"
+            d="M 94 89 Q 108 82 110 66"
             fill="none"
-            stroke={isGirl ? '#FFFFFF' : '#FACC15'}
-            strokeWidth="9"
+            stroke={isGirl ? '#FFFFFF' : '#F4B832'}
+            strokeWidth="10"
             strokeLinecap="round"
           />
-          <circle cx="95" cy="56" r="5" fill="#FCD5B5" />
-          {/* Mini Trophy */}
-          <path d="M 88 38 H 104 V 46 C 104 51 100 54 96 54 C 92 54 88 51 88 46 Z" fill="#FBBF24" stroke="#B45309" strokeWidth="1.8" />
-          <rect x="94" y="54" width="4" height="5" fill="#B45309" />
-          <rect x="90" y="58" width="12" height="3" rx="1.5" fill="#B45309" />
+          {/* Trophy */}
+          <path d="M 101 44 H 121 V 54 C 121 60 116 64 111 64 C 106 64 101 60 101 54 Z" fill="#FBBF24" stroke="#92400E" strokeWidth="1.7" />
+          <rect x="109" y="64" width="4" height="6" fill="#92400E" />
+          <rect x="104" y="69" width="14" height="3.5" rx="1.5" fill="#92400E" />
+          {renderNotebookGripHand('right', 110, 66)}
         </g>
-      ) : (
+      ) : !(isGirl && pose === 'idle') && pose !== 'notebook' ? (
         <g>
-          <path d="M 83 78 Q 93 90 88 101" fill="none" stroke={isGirl ? '#FFFFFF' : '#FACC15'} strokeWidth="9" strokeLinecap="round" />
-          <circle cx="88" cy="102" r="5" fill="#FCD5B5" />
+          <path d="M 94 88 Q 106 102 102 114" fill="none" stroke={isGirl ? '#FFFFFF' : '#F4B832'} strokeWidth="10" strokeLinecap="round" />
+          {renderOpenWavingHand(103, 118, false)}
         </g>
-      )}
+      ) : null}
 
       {/* Torso / Outfit */}
       {isGirl ? (
         <g>
-          <path d="M 38 74 C 38 70, 82 70, 82 74 L 84 104 L 36 104 Z" fill="#F43F5E" rx="8" />
-          <polygon points="48,71 60,78 53,84" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
-          <polygon points="72,71 60,78 67,84" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
+          <path d="M 46 84 C 46 80, 94 80, 94 84 L 96 116 L 44 116 Z" fill={`url(#${outfitGradId})`} stroke={outline} strokeWidth="1.6" />
+          <path d="M 44 113 H 96" stroke="#B92D47" strokeWidth="2.8" />
+          <polygon points="57,80 70,88 63,94" fill="#FFFFFF" stroke={outline} strokeWidth="1.3" strokeLinejoin="round" />
+          <polygon points="83,80 70,88 77,94" fill="#FFFFFF" stroke={outline} strokeWidth="1.3" strokeLinejoin="round" />
         </g>
       ) : (
         <g>
-          <path d="M 37 74 C 37 70, 83 70, 83 74 L 84 104 L 36 104 Z" fill="#FACC15" />
-          <polygon points="48,71 60,78 53,84" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
-          <polygon points="72,71 60,78 67,84" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
-          <path d="M 37 101 H 83" stroke="#EAB308" strokeWidth="3" />
+          <path d="M 45 84 C 45 80, 95 80, 95 84 L 96 116 L 44 116 Z" fill={`url(#${outfitGradId})`} stroke={outline} strokeWidth="1.6" />
+          <path d="M 44 113 H 96" stroke="#C6800E" strokeWidth="2.8" />
+          <polygon points="57,80 70,88 63,94" fill="#FFFFFF" stroke={outline} strokeWidth="1.3" strokeLinejoin="round" />
+          <polygon points="83,80 70,88 77,94" fill="#FFFFFF" stroke={outline} strokeWidth="1.3" strokeLinejoin="round" />
         </g>
       )}
 
-      {/* Notebook if pose === 'notebook' */}
+      {/* Girl's iconic clasped hands on idle */}
+      {isGirl && pose === 'idle' && mood !== 'celebrate' && renderGirlClaspedHands(70, 99)}
+
+      {/* Boy's spiral notebook + both real 5-finger gripping hands */}
       {pose === 'notebook' && (
-        <g transform="translate(42, 81) rotate(-6)">
-          <rect x="0" y="0" width="24" height="28" rx="3" fill="#FFFFFF" stroke="#475569" strokeWidth="2" />
-          <line x1="6" y1="8" x2="18" y2="8" stroke="#94A3B8" strokeWidth="2" />
-          <line x1="6" y1="14" x2="18" y2="14" stroke="#94A3B8" strokeWidth="2" />
-          <line x1="6" y1="20" x2="15" y2="20" stroke="#94A3B8" strokeWidth="2" />
+        <g>
+          <path d="M 94 88 Q 104 101 89 107" fill="none" stroke={isGirl ? '#FFFFFF' : '#F4B832'} strokeWidth="10" strokeLinecap="round" />
+          {renderSpiralNotebook(56, 86, -6)}
+          {renderNotebookGripHand('left', 54, 105)}
+          {renderNotebookGripHand('right', 85, 104)}
         </g>
       )}
 
-      {/* Neck */}
-      <rect x="53" y="61" width="14" height="13" rx="6" fill="#FCD5B5" />
+      {/* Neck & Chin Shadow */}
+      <rect x="63" y="69" width="14" height="15" rx="6.5" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.4" />
+      <ellipse cx="70" cy="72" rx="7" ry="3.2" fill="#D48B62" opacity="0.55" />
 
       {/* Ears */}
-      <circle cx="35" cy="45" r="5" fill="#FCD5B5" />
-      <circle cx="85" cy="45" r="5" fill="#FCD5B5" />
+      <circle cx="44" cy="52" r="5.6" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.5" />
+      <circle cx="96" cy="52" r="5.6" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.5" />
 
       {/* Head */}
-      <ellipse cx="60" cy="44" rx="23" ry="22" fill="#FCD5B5" />
+      <ellipse cx="70" cy="50" rx="25" ry="24" fill={`url(#${skinGradId})`} stroke={outline} strokeWidth="1.7" />
 
       {/* Rosy Cheeks */}
-      <ellipse cx="44" cy="51" rx="4.2" ry="2.6" fill="#FB7185" opacity="0.45" />
-      <ellipse cx="76" cy="51" rx="4.2" ry="2.6" fill="#FB7185" opacity="0.45" />
+      <ellipse cx="52" cy="57.5" rx="5.5" ry="3.4" fill={`url(#${cheekGradId})`} />
+      <ellipse cx="88" cy="57.5" rx="5.5" ry="3.4" fill={`url(#${cheekGradId})`} />
 
-      {/* Hair & Headband */}
+      {/* Nose */}
+      <path d="M 69.5 51 Q 72 54.5 68.5 56" fill="none" stroke="#BF734D" strokeWidth="1.5" strokeLinecap="round" />
+
+      {/* Layered Hair & Headband */}
       {isGirl ? (
         <g>
           <path
-            d="M 36 42 C 36 18, 84 18, 84 42 C 75 30, 63 29, 57 36 C 50 30, 41 33, 36 42 Z"
-            fill="#6B3A24"
+            d="M 43 47 C 43 21, 97 21, 97 47 C 88 35, 76 32, 68 40 C 60 32, 50 37, 43 47 Z"
+            fill={`url(#${hairGradId})`}
+            stroke={outline}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
           />
           <path
-            d="M 37 34 C 45 19, 75 19, 83 34"
-            fill="none"
-            stroke="#F472B6"
-            strokeWidth="5.5"
-            strokeLinecap="round"
+            d="M 44 40 C 52 20, 88 20, 96 40 C 89 29, 79 25, 70 25 C 61 25, 51 29, 44 40 Z"
+            fill="#EA7295"
+            stroke={outline}
+            strokeWidth="1.5"
           />
         </g>
       ) : (
-        <path
-          d="M 35 42 C 34 17, 84 15, 86 41 C 80 31, 71 27, 63 32 C 55 27, 44 29, 35 42 Z"
-          fill="#6B3A24"
-        />
+        <g>
+          <path
+            d="M 42 47 C 41 22, 58 14, 74 17 C 84 14, 98 23, 98 46 C 91 36, 83 32, 74 37 C 66 30, 52 33, 42 47 Z"
+            fill={`url(#${hairGradId})`}
+            stroke={outline}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <path d="M 52 23 Q 61 17 70 20" fill="none" stroke="#9B5F3D" strokeWidth="1.8" strokeLinecap="round" opacity="0.65" />
+        </g>
       )}
 
       {/* Eyebrows */}
-      <path d="M 45 36 Q 49.5 33.5 54 36" fill="none" stroke="#4A2511" strokeWidth="2" strokeLinecap="round" />
-      <path d="M 66 36 Q 70.5 33.5 75 36" fill="none" stroke="#4A2511" strokeWidth="2" strokeLinecap="round" />
+      <path d="M 53 42 Q 58 39 63 42" fill="none" stroke="#3B1D0E" strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M 77 42 Q 82 39 87 42" fill="none" stroke="#3B1D0E" strokeWidth="2.1" strokeLinecap="round" />
 
-      {/* Blinking Eyes */}
-      {blinking ? (
-        <>
-          <path d="M 45 45 Q 49.5 47.5 54 45" stroke="#29170D" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-          <path d="M 66 45 Q 70.5 47.5 75 45" stroke="#29170D" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          <ellipse cx="49.5" cy="45" rx="3.8" ry="4.2" fill="#FFFFFF" />
-          <ellipse cx="70.5" cy="45" rx="3.8" ry="4.2" fill="#FFFFFF" />
-          <circle cx="50" cy="45" r="2.8" fill="#3E2012" />
-          <circle cx="71" cy="45" r="2.8" fill="#3E2012" />
-          <circle cx="51.1" cy="43.8" r="1" fill="#FFFFFF" />
-          <circle cx="72.1" cy="43.8" r="1" fill="#FFFFFF" />
-        </>
-      )}
+      {/* Expressive Eyes with pure CSS GPU-composited blink */}
+      {renderEyes(50)}
 
       {/* Mouth */}
-      {renderMouth(56)}
+      {renderMouth(63)}
 
       {/* Accessories */}
       {accessory === 'glasses' && (
-        <g fill="none" stroke="#0f172a" strokeWidth="2">
-          <circle cx="49.5" cy="45" r="6.5" />
-          <circle cx="70.5" cy="45" r="6.5" />
-          <line x1="56" y1="45" x2="64" y2="45" />
+        <g fill="none" stroke="#1E293B" strokeWidth="2">
+          <circle cx="57" cy="50" r="7" />
+          <circle cx="83" cy="50" r="7" />
+          <line x1="64" y1="50" x2="76" y2="50" />
         </g>
       )}
       {accessory === 'headphones' && (
         <g>
           <path
-            d="M 32 45 C 32 14, 88 14, 88 45"
+            d="M 40 52 C 40 16, 100 16, 100 52"
             fill="none"
-            stroke={isGirl ? '#EC4899' : '#10B981'}
-            strokeWidth="4.5"
+            stroke={isGirl ? '#EC4899' : '#059669'}
+            strokeWidth="4.8"
             strokeLinecap="round"
           />
-          <rect x="28" y="38" width="7" height="14" rx="3.5" fill={isGirl ? '#EC4899' : '#10B981'} />
-          <rect x="85" y="38" width="7" height="14" rx="3.5" fill={isGirl ? '#EC4899' : '#10B981'} />
+          <rect x="35" y="43" width="8" height="17" rx="4" fill={isGirl ? '#EC4899' : '#059669'} stroke={outline} strokeWidth="1.3" />
+          <rect x="97" y="43" width="8" height="17" rx="4" fill={isGirl ? '#EC4899' : '#059669'} stroke={outline} strokeWidth="1.3" />
         </g>
       )}
     </svg>
@@ -448,13 +682,15 @@ export function BoyEncouragementBanner({
   return (
     <div className="rounded-2xl border-2 border-emerald-300 dark:border-emerald-800 bg-gradient-to-l from-emerald-50 via-white to-amber-50 dark:from-emerald-950/45 dark:via-slate-900 dark:to-amber-950/30 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
       <div className="flex items-center gap-4 min-w-0">
-        <div className="w-20 h-22 sm:w-24 sm:h-26 shrink-0 animate-character-float">
-          <WelcomeCharacterSvg
-            gender="boy"
-            pose="wave"
-            mood="celebrate"
-            ariaLabel="الولد يحييك ويشجعك على الاستمرار"
-          />
+        <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 overflow-hidden avatar-stable-frame">
+          <div className="w-full h-full animate-character-float">
+            <WelcomeCharacterSvg
+              gender="boy"
+              pose="wave"
+              mood="celebrate"
+              ariaLabel="الولد يحييك ويشجعك على الاستمرار"
+            />
+          </div>
         </div>
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">

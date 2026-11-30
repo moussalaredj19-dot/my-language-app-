@@ -46,7 +46,7 @@ export default function UserAvatar({
 
   return (
     <div
-      className={`${SIZE_MAP[size]} rounded-2xl overflow-hidden border border-slate-200 dark:border-white/20 shadow-sm shrink-0 ${className}`}
+      className={`${SIZE_MAP[size]} rounded-2xl overflow-hidden border border-slate-200 dark:border-white/20 shadow-sm shrink-0 avatar-stable-frame ${className}`}
       title={displayName}
     >
       <WelcomeCharacterSvg
@@ -55,6 +55,7 @@ export default function UserAvatar({
         portraitOnly
         bgFrom={preset.bgFrom}
         bgTo={preset.bgTo}
+        className="w-full h-full block"
         ariaLabel={displayName}
       />
     </div>
