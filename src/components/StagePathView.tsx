@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ExerciseMode, LessonProgressRecord, StageDefinition, UserProfile } from '../types';
+import { WelcomeCharacterSvg } from './WelcomeCharacters';
 
 interface StagePathViewProps {
   profile: UserProfile;
@@ -30,86 +31,30 @@ interface StagePathViewProps {
 function PathCompanionIllustration({ variant }: { variant: number }) {
   const kind = variant % 4;
   if (kind === 0) {
-    // Original My Language friendly learner with headphones & star book
     return (
-      <svg viewBox="0 0 110 110" className="w-16 h-16 sm:w-24 sm:h-24 drop-shadow-sm" aria-hidden="true">
-        <ellipse cx="55" cy="98" rx="34" ry="7" fill="currentColor" className="text-slate-200 dark:text-slate-800" />
-        {/* Body */}
-        <path d="M 32 95 C 34 73 43 68 55 68 C 67 68 76 73 78 95 Z" fill="#0284C7" />
-        {/* Book */}
-        <rect x="35" y="75" width="40" height="18" rx="4" fill="#FBBF24" stroke="#B45309" strokeWidth="2" />
-        <line x1="55" y1="75" x2="55" y2="93" stroke="#B45309" strokeWidth="2" />
-        {/* Head */}
-        <circle cx="55" cy="46" r="19" fill="#FED7AA" />
-        {/* Hair */}
-        <path d="M 36 42 C 36 23 74 23 74 42 C 66 34 44 34 36 42 Z" fill="#1E293B" />
-        {/* Headphones */}
-        <path d="M 34 46 C 34 24 76 24 76 46" fill="none" stroke="#10B981" strokeWidth="4.5" strokeLinecap="round" />
-        <rect x="30" y="40" width="7" height="14" rx="3.5" fill="#059669" />
-        <rect x="73" y="40" width="7" height="14" rx="3.5" fill="#059669" />
-        {/* Eyes & Smile */}
-        <circle cx="48" cy="46" r="2.6" fill="#0F172A" />
-        <circle cx="62" cy="46" r="2.6" fill="#0F172A" />
-        <path d="M 48 54 Q 55 60 62 54" fill="none" stroke="#9A3412" strokeWidth="2.4" strokeLinecap="round" />
-        {/* Floating sparkle badge */}
-        <circle cx="88" cy="24" r="9" fill="#FEF3C7" />
-        <path d="M 88 18 L 90 22 L 94 24 L 90 26 L 88 30 L 86 26 L 82 24 L 86 22 Z" fill="#F59E0B" />
-      </svg>
+      <div className="w-16 h-18 sm:w-24 sm:h-26 animate-character-float">
+        <WelcomeCharacterSvg gender="boy" pose="notebook" accessory="headphones" />
+      </div>
     );
   }
   if (kind === 1) {
-    // Learner with coffee mug & notebook
     return (
-      <svg viewBox="0 0 110 110" className="w-16 h-16 sm:w-24 sm:h-24 drop-shadow-sm" aria-hidden="true">
-        <ellipse cx="55" cy="98" rx="34" ry="7" fill="currentColor" className="text-slate-200 dark:text-slate-800" />
-        <path d="M 31 95 C 33 73 43 68 55 68 C 67 68 77 73 79 95 Z" fill="#7C3AED" />
-        <circle cx="55" cy="45" r="19" fill="#FDBA74" />
-        <path d="M 35 43 C 35 24 75 24 75 43 C 66 34 45 34 35 43 Z" fill="#0F172A" />
-        <circle cx="48" cy="46" r="2.6" fill="#0F172A" />
-        <circle cx="62" cy="46" r="2.6" fill="#0F172A" />
-        <path d="M 49 54 Q 55 59 61 54" fill="none" stroke="#7C2D12" strokeWidth="2.4" strokeLinecap="round" />
-        {/* Coffee cup */}
-        <rect x="69" y="72" width="16" height="17" rx="4" fill="#FFFFFF" stroke="#475569" strokeWidth="2" />
-        <path d="M 85 76 C 90 76 90 84 85 84" fill="none" stroke="#475569" strokeWidth="2" />
-        <path d="M 74 66 Q 76 62 74 58" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
-        <path d="M 80 66 Q 82 62 80 58" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
-      </svg>
+      <div className="w-16 h-18 sm:w-24 sm:h-26 animate-character-float">
+        <WelcomeCharacterSvg gender="girl" pose="wave" mood="celebrate" />
+      </div>
     );
   }
   if (kind === 2) {
-    // Traveler with compass badge
     return (
-      <svg viewBox="0 0 110 110" className="w-16 h-16 sm:w-24 sm:h-24 drop-shadow-sm" aria-hidden="true">
-        <ellipse cx="55" cy="98" rx="34" ry="7" fill="currentColor" className="text-slate-200 dark:text-slate-800" />
-        <path d="M 32 95 C 34 73 43 68 55 68 C 67 68 76 73 78 95 Z" fill="#059669" />
-        <circle cx="55" cy="45" r="19" fill="#FED7AA" />
-        {/* Cap */}
-        <path d="M 35 38 C 38 22 72 22 75 38 Z" fill="#0EA5E9" />
-        <rect x="33" y="36" width="46" height="5" rx="2.5" fill="#0284C7" />
-        <circle cx="48" cy="47" r="2.6" fill="#0F172A" />
-        <circle cx="62" cy="47" r="2.6" fill="#0F172A" />
-        <path d="M 48 54 Q 55 59 62 54" fill="none" stroke="#9A3412" strokeWidth="2.4" strokeLinecap="round" />
-        {/* Map card */}
-        <rect x="26" y="75" width="24" height="17" rx="3" fill="#BAE6FD" stroke="#0284C7" strokeWidth="2" />
-        <circle cx="38" cy="83" r="3" fill="#EF4444" />
-      </svg>
+      <div className="w-16 h-18 sm:w-24 sm:h-26 animate-character-float">
+        <WelcomeCharacterSvg gender="boy" pose="wave" mood="celebrate" />
+      </div>
     );
   }
-  // Trophy cheerer
   return (
-    <svg viewBox="0 0 110 110" className="w-16 h-16 sm:w-24 sm:h-24 drop-shadow-sm" aria-hidden="true">
-      <ellipse cx="55" cy="98" rx="34" ry="7" fill="currentColor" className="text-slate-200 dark:text-slate-800" />
-      <path d="M 32 95 C 34 73 43 68 55 68 C 67 68 76 73 78 95 Z" fill="#D97706" />
-      <circle cx="55" cy="45" r="19" fill="#FED7AA" />
-      <path d="M 36 42 C 36 24 74 24 74 42 C 66 34 44 34 36 42 Z" fill="#334155" />
-      <circle cx="48" cy="46" r="2.6" fill="#0F172A" />
-      <circle cx="62" cy="46" r="2.6" fill="#0F172A" />
-      <path d="M 47 54 Q 55 61 63 54" fill="none" stroke="#9A3412" strokeWidth="2.4" strokeLinecap="round" />
-      {/* Mini Trophy */}
-      <path d="M 73 68 H 89 V 76 C 89 81 85 84 81 84 C 77 84 73 81 73 76 Z" fill="#FBBF24" stroke="#B45309" strokeWidth="2" />
-      <rect x="79" y="84" width="4" height="6" fill="#B45309" />
-      <rect x="74" y="90" width="14" height="4" rx="2" fill="#B45309" />
-    </svg>
+    <div className="w-16 h-18 sm:w-24 sm:h-26 animate-character-float">
+      <WelcomeCharacterSvg gender="girl" pose="trophy" mood="celebrate" />
+    </div>
   );
 }
 

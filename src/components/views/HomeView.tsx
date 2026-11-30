@@ -18,17 +18,21 @@ import { getOppositePronunciation, getStarterAlphabet } from '../../data/alphabe
 import { getStagesForLevel } from '../../data/curriculum';
 import { getLanguageByName } from '../../data/languages';
 import { translateQuickPhrase } from '../../lib/gemini';
+import { SmartDailyInsight } from '../../lib/smartNotifications';
 import { speakText } from '../../lib/speech';
-import { LessonProgressRecord, MainTab, UserProfile } from '../../types';
+import { LessonProgressRecord, MainTab, UserProfile, VocabularyCard } from '../../types';
 import LanguageFlag from '../LanguageFlag';
 import StagePathView from '../StagePathView';
 import TalkingAvatar from '../TalkingAvatar';
 import UserAvatar from '../UserAvatar';
+import VisualLearningStats from '../VisualLearningStats';
 
 interface HomeViewProps {
   profile: UserProfile;
   unreadNotifications: number;
   completedStages: Record<string, LessonProgressRecord>;
+  vocabCards: VocabularyCard[];
+  smartInsight?: SmartDailyInsight;
   makeScopedStageId: (targetLanguage: string, stageId: string) => string;
   onNavigate: (tab: MainTab) => void;
   onOpenStage: (stageIdx: number) => void;
@@ -39,6 +43,8 @@ export default function HomeView({
   profile,
   unreadNotifications,
   completedStages,
+  vocabCards,
+  smartInsight,
   makeScopedStageId,
   onNavigate,
   onOpenStage,
@@ -168,14 +174,6 @@ export default function HomeView({
     },
   ];
 
-  const skills = [
-    { label: 'القراءة', value: profile.skillReading, barColor: 'bg-sky-500', textColor: 'text-sky-600 dark:text-sky-400' },
-    { label: 'الكتابة', value: profile.skillWriting, barColor: 'bg-violet-500', textColor: 'text-violet-600 dark:text-violet-400' },
-    { label: 'التحدث', value: profile.skillSpeaking, barColor: 'bg-emerald-500', textColor: 'text-emerald-600 dark:text-emerald-400' },
-    { label: 'الاستماع', value: profile.skillListening, barColor: 'bg-cyan-500', textColor: 'text-cyan-600 dark:text-cyan-400' },
-    { label: 'المفردات', value: profile.skillVocabulary, barColor: 'bg-amber-500', textColor: 'text-amber-600 dark:text-amber-400' },
-  ];
-
   return (
     <div className="space-y-6">
       {/* Compact Welcome Hero Summary (Clean Spacing, Zero Overlapping Buttons) */}
@@ -285,6 +283,64 @@ export default function HomeView({
         </div>
       </section>
 
+      {/* Smart Daily Notification & Personalized Study Plan */}
+      {smartInsight && (
+        <section className="bg-gradient-to-l from-amber-50 via-white to-emerald-50 dark:from-amber-950/30 dark:via-slate-900 dark:to-emerald-950/30 border border-amber-200 dark:border-amber-900/60 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <Bell className="w-5 h-5" />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-amber-700 dark:text-amber-300">
+                <span>إشعار يومي ذكي</span>
+                <span>·</span>
+                <span className="font-mono-num">موعد التذكير {profile.reminderTime}</span>
+              </div>
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-snug">
+                {smartInsight.title}
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {smartInsight.reason}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (smartInsight.recommendedTab === 'exercises') {
+                  onOpenStage(smartInsight.recommendedStageIdx);
+                } else {
+                  onNavigate(smartInsight.recommendedTab);
+                }
+              }}
+              className="min-h-[42px] px-4 rounded-xl border-b-4 border-emerald-800 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer active:translate-y-0.5 whitespace-nowrap"
+            >
+              ابدأ التوصية الآن
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('notifications')}
+              className="min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer whitespace-nowrap"
+            >
+              التنبيهات ({unreadNotifications})
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Visual Learning Statistics */}
+      <VisualLearningStats
+        profile={profile}
+        stages={stages}
+        completedStages={completedStages}
+        vocabCards={vocabCards}
+        makeScopedStageId={makeScopedStageId}
+        onOpenStage={onOpenStage}
+        onNavigate={onNavigate}
+      />
+
       {/* Main Interactive Sections & Circular Winding Stage Path (Directly on Home Screen!) */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 space-y-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -323,6 +379,7 @@ export default function HomeView({
       <section className="bg-white dark:bg-slate-900 border-2 border-emerald-200 dark:border-emerald-900/70 rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
         <div className="flex-1 min-w-0">
           <TalkingAvatar
+            avatarId={profile.avatarId}
             text={
               spotlightLetter?.exampleWord
                 ? `${spotlightLetter.exampleWord}`
@@ -430,101 +487,71 @@ export default function HomeView({
         </div>
       </section>
 
-      {/* Two-Column Pro Row: Quick Translator + Skill Mastery */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-              <Languages className="w-5 h-5 text-emerald-600 shrink-0" />
-              <span>مترجم ومختبر النطق الفوري</span>
-            </h2>
-            <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {profile.nativeLanguage} → {profile.targetLanguage}
-            </span>
-          </div>
+      {/* Quick Instant Translator & Pronunciation Lab */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
+            <Languages className="w-5 h-5 text-emerald-600 shrink-0" />
+            <span>مترجم ومختبر النطق الفوري</span>
+          </h2>
+          <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            {profile.nativeLanguage} → {profile.targetLanguage}
+          </span>
+        </div>
 
-          <form onSubmit={handleQuickTranslate} className="flex gap-2">
-            <input
-              type="text"
-              value={quickText}
-              onChange={(e) => setQuickText(e.target.value)}
-              placeholder={`اكتب كلمة أو جملة لترجمتها إلى ${profile.targetLanguage}...`}
-              className="flex-1 min-w-0 min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-            <button
-              type="submit"
-              disabled={translating || !quickText.trim()}
-              className="min-h-[46px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>{translating ? 'جاري...' : 'ترجمة'}</span>
-            </button>
-          </form>
+        <form onSubmit={handleQuickTranslate} className="flex gap-2">
+          <input
+            type="text"
+            value={quickText}
+            onChange={(e) => setQuickText(e.target.value)}
+            placeholder={`اكتب كلمة أو جملة لترجمتها إلى ${profile.targetLanguage}...`}
+            className="flex-1 min-w-0 min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <button
+            type="submit"
+            disabled={translating || !quickText.trim()}
+            className="min-h-[46px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{translating ? 'جاري...' : 'ترجمة'}</span>
+          </button>
+        </form>
 
-          {translateErr && (
-            <p className="text-xs text-rose-600 dark:text-rose-400">{translateErr}</p>
-          )}
+        {translateErr && (
+          <p className="text-xs text-rose-600 dark:text-rose-400">{translateErr}</p>
+        )}
 
-          {translateResult && (
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-lg font-bold text-[#081B3E] dark:text-emerald-300">
-                  {translateResult.translation}
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    speakText(translateResult.translation, profile.targetLanguage, profile.speechRate)
-                  }
-                  className="min-h-[40px] min-w-[40px] rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center cursor-pointer shrink-0"
-                  aria-label="استماع للنطق"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
+        {translateResult && (
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-lg font-bold text-[#081B3E] dark:text-emerald-300">
+                {translateResult.translation}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                النطق: {translateResult.pronunciation}
+              <button
+                type="button"
+                onClick={() =>
+                  speakText(translateResult.translation, profile.targetLanguage, profile.speechRate)
+                }
+                className="min-h-[40px] min-w-[40px] rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center cursor-pointer shrink-0"
+                aria-label="استماع للنطق"
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              النطق: {translateResult.pronunciation}
+            </div>
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs space-y-1">
+              <div className="font-semibold text-slate-800 dark:text-slate-200">
+                {translateResult.example}
               </div>
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                <div className="font-semibold text-slate-800 dark:text-slate-200">
-                  {translateResult.example}
-                </div>
-                <div className="text-slate-500 dark:text-slate-400">
-                  {translateResult.exampleTranslation}
-                </div>
+              <div className="text-slate-500 dark:text-slate-400">
+                {translateResult.exampleTranslation}
               </div>
             </div>
-          )}
-        </section>
-
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              مؤشر إتقان المهارات الخمس
-            </h2>
-            <span className="text-xs font-mono-num text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {profile.completedLessonsCount} مراحل · {profile.completedExercisesCount} تمارين
-            </span>
           </div>
-
-          <div className="space-y-3">
-            {skills.map((s) => (
-              <div key={s.label} className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-slate-700 dark:text-slate-200">{s.label}</span>
-                  <span className={`font-mono-num ${s.textColor}`}>{s.value}%</span>
-                </div>
-                <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${s.barColor} transition-all duration-500`}
-                    style={{ width: `${Math.max(4, s.value)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

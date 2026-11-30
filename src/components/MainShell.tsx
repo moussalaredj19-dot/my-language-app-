@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   query,
   serverTimestamp,
@@ -26,8 +27,10 @@ import {
   User,
   Zap,
 } from 'lucide-react';
+import { getStagesForLevel } from '../data/curriculum';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { syncPublicFriendDirectory } from '../lib/friends';
+import { buildSmartDailyInsight, getTodayDateKey } from '../lib/smartNotifications';
 import { playFeedbackSound } from '../lib/sound';
 import {
   LessonProgressRecord,
@@ -63,6 +66,7 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
   const [completedStages, setCompletedStages] = useState<Record<string, LessonProgressRecord>>({});
   const [vocabCards, setVocabCards] = useState<VocabularyCard[]>([]);
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [notificationsLoaded, setNotificationsLoaded] = useState(false);
   const [challenges, setChallenges] = useState<WeeklyChallengeProgress[]>([]);
   const [energyModalOpen, setEnergyModalOpen] = useState(false);
   const [resettingStages, setResettingStages] = useState(false);
@@ -73,6 +77,16 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
   const subscriptionTier = profile.subscriptionTier || 'free';
   const isPlus = subscriptionTier !== 'free';
   const hasEnergy = isPlus || energy > 0;
+
+  const currentStages = useMemo(
+    () => getStagesForLevel(profile.targetLanguage, profile.level),
+    [profile.targetLanguage, profile.level]
+  );
+
+  const smartInsight = useMemo(
+    () => buildSmartDailyInsight(profile, currentStages, completedStages, vocabCards),
+    [profile, currentStages, completedStages, vocabCards]
+  );
 
   // Automatic daily energy refill at local midnight/date rollover
   useEffect(() => {
@@ -151,8 +165,12 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
         }));
         items.sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
         setNotifications(items);
+        setNotificationsLoaded(true);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/notifications`)
+      (err) => {
+        setNotificationsLoaded(true);
+        handleFirestoreError(err, OperationType.LIST, `users/${uid}/notifications`);
+      }
     );
 
     const qChallenges = query(
@@ -179,6 +197,72 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
       unsubChallenges();
     };
   }, [profile.uid]);
+
+  // Automatic Smart Daily Notification (once per calendar day)
+  useEffect(() => {
+    if (!notificationsLoaded || !profile.notificationsEnabled) return;
+    const today = getTodayDateKey();
+    const dailyId = `daily-${today}`;
+    const storageKey = `ml_daily_notif_${profile.uid}_${today}`;
+
+    try {
+      if (window.localStorage.getItem(storageKey) === '1') return;
+    } catch {
+      // Ignore storage access issues
+    }
+
+    if (notifications.some((n) => n.id === dailyId)) {
+      try {
+        window.localStorage.setItem(storageKey, '1');
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+
+    let cancelled = false;
+    const syncDailySmartNotif = async () => {
+      const ref = doc(db, 'users', profile.uid, 'notifications', dailyId);
+      try {
+        const snap = await getDoc(ref);
+        if (cancelled) return;
+        if (!snap.exists()) {
+          await setDoc(ref, {
+            userId: profile.uid,
+            title: smartInsight.title.slice(0, 120),
+            body: smartInsight.body.slice(0, 300),
+            category: 'reminder',
+            read: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          if (
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            Notification.permission === 'granted'
+          ) {
+            try {
+              new Notification(smartInsight.title, { body: smartInsight.body });
+            } catch {
+              // Ignore browser notification failure in restricted contexts
+            }
+          }
+        }
+        try {
+          window.localStorage.setItem(storageKey, '1');
+        } catch {
+          // Ignore
+        }
+      } catch (err) {
+        console.warn('Could not sync daily smart notification:', err);
+      }
+    };
+
+    void syncDailySmartNotif();
+    return () => {
+      cancelled = true;
+    };
+  }, [notificationsLoaded, notifications, profile.uid, profile.notificationsEnabled, smartInsight]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -491,6 +575,36 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
     }
   };
 
+  const handleCreateSmartNotificationNow = async () => {
+    const notifId = `smart-${Date.now()}`;
+    const ref = doc(db, 'users', profile.uid, 'notifications', notifId);
+    try {
+      await setDoc(ref, {
+        userId: profile.uid,
+        title: smartInsight.title.slice(0, 120),
+        body: smartInsight.body.slice(0, 300),
+        category: 'reminder',
+        read: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      if (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        try {
+          new Notification(smartInsight.title, { body: smartInsight.body });
+        } catch {
+          // Ignore notification constructor issues
+        }
+      }
+      playFeedbackSound('tap', profile.soundEnabled);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `users/${profile.uid}/notifications/${notifId}`);
+    }
+  };
+
   const navItems: { id: MainTab; label: string; icon: typeof Home; activeCls: string }[] = [
     { id: 'home', label: 'الرئيسية', icon: Home, activeCls: 'bg-emerald-600 text-white shadow-sm' },
     { id: 'exercises', label: 'المراحل والتمارين', icon: PenTool, activeCls: 'bg-violet-600 text-white shadow-sm' },
@@ -576,9 +690,9 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-[56px] px-3 sm:px-6 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md flex items-center justify-between gap-2">
-          {/* Right Zone (Brand & Language Flag - compact & clean, zero overlap) */}
-          <div className="flex items-center gap-2 min-w-0 shrink-0">
+        <header className="sticky top-0 z-30 h-[56px] px-3 sm:px-6 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md flex items-center justify-between gap-3">
+          {/* Right Zone (Brand & Language Flag - cleanly separated from energy bar below) */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setActiveTab('home')}
@@ -597,7 +711,7 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
             <button
               type="button"
               onClick={() => setActiveTab('account')}
-              className="min-h-[38px] px-2 sm:px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
               title={`اللغة المختارة: ${profile.targetLanguage} — اضغط للتغيير`}
             >
               <LanguageFlag
@@ -605,53 +719,14 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
                 arabicCountryCode={profile.arabicCountryCode}
                 size="sm"
               />
-              <span className="hidden sm:inline text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap truncate">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap truncate max-w-[90px] sm:max-w-none">
                 {profile.targetLanguage}
               </span>
             </button>
           </div>
 
-          {/* Center Stats Strip (Streak, Gems, Energy - evenly spaced, never touches Brand/Avatar) */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('challenges')}
-              className="min-h-[36px] px-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-mono-num font-extrabold text-amber-600 dark:text-amber-400 flex items-center gap-1 cursor-pointer shrink-0"
-              title="أيام الاستمرار والتحديات"
-            >
-              <Flame className="w-4 h-4 fill-amber-500 text-amber-500 shrink-0" />
-              <span>{profile.streakDays}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setEnergyModalOpen(true)}
-              className="min-h-[36px] px-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-mono-num font-extrabold text-sky-600 dark:text-sky-400 flex items-center gap-1 cursor-pointer shrink-0"
-              title="الجواهر"
-            >
-              <Gem className="w-4 h-4 shrink-0" />
-              <span>{gems}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setEnergyModalOpen(true)}
-              className={`min-h-[36px] px-2.5 rounded-xl border text-xs font-mono-num font-extrabold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
-                isPlus
-                  ? 'border-amber-400/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-                  : energy === 0
-                  ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300'
-                  : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-              }`}
-              title="الطاقة والاشتراكات"
-            >
-              {isPlus ? <Crown className="w-3.5 h-3.5 shrink-0" /> : <Zap className="w-3.5 h-3.5 shrink-0" />}
-              <span>{isPlus ? '∞' : energy}</span>
-            </button>
-          </div>
-
-          {/* Left Zone (Theme Toggle, Desktop Utilities & User Avatar) */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Left Zone (Theme Toggle, Notifications, Settings & User Avatar) */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => void handleQuickThemeChange(isDark ? 'light' : 'dark')}
@@ -665,7 +740,7 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
             <button
               type="button"
               onClick={() => setActiveTab('notifications')}
-              className="hidden sm:flex relative min-h-[36px] min-w-[36px] rounded-xl items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              className="relative min-h-[36px] min-w-[36px] px-2 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               aria-label="الإشعارات"
             >
               <Bell className="w-4 h-4" />
@@ -701,12 +776,57 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
           </div>
         </header>
 
+        {/* Dedicated Non-Sticky Resource Bar (Streak, Gems & Energy physically separated from Language Flag) */}
+        <div className="bg-slate-100/70 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-2">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <button
+                type="button"
+                onClick={() => setActiveTab('challenges')}
+                className="min-h-[36px] px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-amber-400 text-xs font-mono-num font-extrabold text-amber-600 dark:text-amber-400 flex items-center gap-1.5 cursor-pointer shrink-0"
+                title="أيام الاستمرار والتحديات"
+              >
+                <Flame className="w-4 h-4 fill-amber-500 text-amber-500 shrink-0" />
+                <span>{profile.streakDays} يوم</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEnergyModalOpen(true)}
+                className="min-h-[36px] px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-sky-400 text-xs font-mono-num font-extrabold text-sky-600 dark:text-sky-400 flex items-center gap-1.5 cursor-pointer shrink-0"
+                title="الجواهر"
+              >
+                <Gem className="w-4 h-4 shrink-0" />
+                <span>{gems}</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setEnergyModalOpen(true)}
+              className={`min-h-[36px] px-3.5 rounded-xl border text-xs font-mono-num font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                isPlus
+                  ? 'border-amber-400/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                  : energy === 0
+                  ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300'
+                  : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+              }`}
+              title="الطاقة والاشتراكات"
+            >
+              {isPlus ? <Crown className="w-3.5 h-3.5 shrink-0" /> : <Zap className="w-3.5 h-3.5 shrink-0" />}
+              <span>{isPlus ? 'طاقة ∞ بلس' : `الطاقة: ${energy}/${maxEnergy}`}</span>
+            </button>
+          </div>
+        </div>
+
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 pb-24 lg:pb-8">
           {activeTab === 'home' && (
             <HomeView
               profile={profile}
               unreadNotifications={unreadCount}
               completedStages={completedStages}
+              vocabCards={vocabCards}
+              smartInsight={smartInsight}
               makeScopedStageId={makeScopedStageId}
               onNavigate={setActiveTab}
               onOpenStage={(stageIdx) => {
@@ -778,9 +898,20 @@ export default function MainShell({ profile, onThemeSync, onSignOut }: MainShell
           {activeTab === 'notifications' && (
             <NotificationsView
               notifications={notifications}
+              smartInsight={smartInsight}
+              reminderTime={profile.reminderTime}
+              notificationsEnabled={profile.notificationsEnabled}
               onMarkRead={handleMarkNotifRead}
               onDelete={handleDeleteNotif}
               onRequestBrowserPush={handleRequestBrowserPush}
+              onTriggerSmartNotif={handleCreateSmartNotificationNow}
+              onApplyRecommendation={(tab, stageIdx) => {
+                if (tab === 'exercises' && typeof stageIdx === 'number') {
+                  setPendingStageIdx(stageIdx);
+                }
+                setActiveTab(tab);
+                playFeedbackSound('tap', profile.soundEnabled);
+              }}
             />
           )}
 

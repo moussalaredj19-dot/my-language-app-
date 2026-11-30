@@ -6,7 +6,6 @@ import {
   Loader2,
   RotateCcw,
   Sparkles,
-  Trophy,
   XCircle,
 } from 'lucide-react';
 import { getStarterInteractiveSprint } from '../data/curriculum';
@@ -15,6 +14,7 @@ import { playFeedbackSound } from '../lib/sound';
 import { speakText } from '../lib/speech';
 import { InteractiveSprintStep, UserProfile } from '../types';
 import TalkingAvatar from './TalkingAvatar';
+import { BoyEncouragementBanner, WelcomeCharacterSvg } from './WelcomeCharacters';
 
 interface InteractiveSprintProps {
   profile: UserProfile;
@@ -186,17 +186,30 @@ export default function InteractiveSprint({
     const accuracy = Math.round((correctCount / Math.max(1, steps.length)) * 100);
     return (
       <section className="bg-white dark:bg-slate-900 border-2 border-emerald-200 dark:border-emerald-900 rounded-3xl p-6 sm:p-8 text-center space-y-6">
-        <div className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-lg shadow-amber-500/25">
-          <Trophy className="w-10 h-10" />
+        <div className="w-28 h-32 mx-auto animate-character-float">
+          <WelcomeCharacterSvg
+            gender="boy"
+            pose="wave"
+            mood="celebrate"
+            ariaLabel="الولد يحييك ويشجعك على الاستمرار"
+          />
         </div>
         <div className="space-y-1.5">
           <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-            جولة رائعة! أكملت {stageTitle || 'المرحلة التفاعلية'}
+            أحسنت يا {profile.displayName}! أنهيت {stageTitle || 'التمرين'} بنجاح
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            عمل ممتاز في {profile.targetLanguage} (المستوى {profile.level}) — واصل مسار مراحلك المتدرج.
+            تحية كبيرة لك! مستواك في {profile.targetLanguage} يتحسن باستمرار — واصل للمرحلة التالية.
           </p>
         </div>
+
+        <BoyEncouragementBanner
+          displayName={profile.displayName}
+          targetLanguage={profile.targetLanguage}
+          speechRate={profile.speechRate}
+          xpEarned={Math.max(15, earnedXp)}
+          message={`رائع جداً يا ${profile.displayName}! أنهيت التمرين بدقة ${accuracy}% — استمر لتصل إلى القمة!`}
+        />
 
         <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
           <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 p-3.5">
@@ -388,6 +401,7 @@ export default function InteractiveSprint({
                     speechRate={profile.speechRate}
                     size="md"
                     variant="sky"
+                    avatarId={profile.avatarId}
                     label="شخصيتك الناطقة"
                     subtitle="اضغط للاستماع إلى الرسالة الصوتية بالسرعة الطبيعية أو البطيئة"
                     showControls

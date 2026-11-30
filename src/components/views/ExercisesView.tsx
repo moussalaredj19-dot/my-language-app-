@@ -23,6 +23,7 @@ import AvatarDialogueCoach from '../AvatarDialogueCoach';
 import InteractiveSprint from '../InteractiveSprint';
 import StagePathView from '../StagePathView';
 import TalkingAvatar from '../TalkingAvatar';
+import { BoyEncouragementBanner, WelcomeCharacterSvg } from '../WelcomeCharacters';
 import { getStagesForLevel, getStarterContent } from '../../data/curriculum';
 import { getLanguageByName, PROFICIENCY_LEVELS } from '../../data/languages';
 import { getTopicContentForStage } from '../../data/stagePacks';
@@ -117,6 +118,12 @@ export default function ExercisesView({
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   const [completingStage, setCompletingStage] = useState(false);
+  const [celebrationStage, setCelebrationStage] = useState<{
+    order: number;
+    title: string;
+    xpReward: number;
+    hasNext: boolean;
+  } | null>(null);
 
   // Track if user practiced inside the currently active stage
   const [stagePracticed, setStagePracticed] = useState(false);
@@ -326,7 +333,14 @@ export default function ExercisesView({
     try {
       await onCompleteStage(activeStage, activeScopedId);
       playFeedbackSound('levelup', profile.soundEnabled);
-      if (activeStageIdx + 1 < stages.length) {
+      const hasNext = activeStageIdx + 1 < stages.length;
+      setCelebrationStage({
+        order: activeStage.order,
+        title: activeStage.title,
+        xpReward: activeStage.xpReward,
+        hasNext,
+      });
+      if (hasNext) {
         const nextIdx = activeStageIdx + 1;
         const nextStage = stages[nextIdx];
         setActiveStageIdx(nextIdx);
@@ -918,6 +932,7 @@ export default function ExercisesView({
                       speechRate={profile.speechRate}
                       size="sm"
                       variant="violet"
+                      avatarId={profile.avatarId}
                       label=""
                     />
                     <div>
@@ -1022,23 +1037,34 @@ export default function ExercisesView({
               </form>
 
               {wordWriteStatus !== 'idle' && (
-                <div
-                  className={`rounded-xl p-3.5 text-xs font-bold flex items-center gap-2 ${
-                    wordWriteStatus === 'correct'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-900'
-                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-900'
-                  }`}
-                >
-                  {wordWriteStatus === 'correct' ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                  ) : (
-                    <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                <div className="space-y-3">
+                  <div
+                    className={`rounded-xl p-3.5 text-xs font-bold flex items-center gap-2 ${
+                      wordWriteStatus === 'correct'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-900'
+                        : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-900'
+                    }`}
+                  >
+                    {wordWriteStatus === 'correct' ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                    ) : (
+                      <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                    )}
+                    <span>
+                      {wordWriteStatus === 'correct'
+                        ? `ممتاز! كتبت الكلمة "${activeWordItem.word}" بشكل صحيح (+20 XP).`
+                        : `الإملاء الصحيح هو: ${activeWordItem.word} (${activeWordItem.pronunciation})`}
+                    </span>
+                  </div>
+                  {wordWriteStatus === 'correct' && (
+                    <BoyEncouragementBanner
+                      displayName={profile.displayName}
+                      targetLanguage={profile.targetLanguage}
+                      speechRate={profile.speechRate}
+                      xpEarned={20}
+                      message={`أحسنت يا ${profile.displayName}! كتابتك لكلمة "${activeWordItem.word}" متقنة — واصل!`}
+                    />
                   )}
-                  <span>
-                    {wordWriteStatus === 'correct'
-                      ? `ممتاز! كتبت الكلمة "${activeWordItem.word}" بشكل صحيح (+20 XP).`
-                      : `الإملاء الصحيح هو: ${activeWordItem.word} (${activeWordItem.pronunciation})`}
-                  </span>
                 </div>
               )}
             </section>
@@ -1145,6 +1171,17 @@ export default function ExercisesView({
                   </p>
                   <p className="text-xs text-slate-700 dark:text-slate-300">{writeEval.feedback}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">نصيحة: {writeEval.tip}</p>
+                  {(writeEval.isCorrect || writeEval.score >= 70) && (
+                    <div className="pt-2">
+                      <BoyEncouragementBanner
+                        displayName={profile.displayName}
+                        targetLanguage={profile.targetLanguage}
+                        speechRate={profile.speechRate}
+                        xpEarned={25}
+                        message={`ممتاز يا ${profile.displayName}! جملتك رائعة، استمر نحو التحدي التالي!`}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </section>
@@ -1335,20 +1372,29 @@ export default function ExercisesView({
           </div>
 
           {Object.keys(matchedTargets).length === pack.matching.length && (
-            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 p-3.5 flex items-center justify-between">
-              <span className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
-                أحسنت! تم ربط جميع الكلمات بنجاح (+30 XP).
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setMatchedTargets({});
-                  setSelectedLeft(null);
-                }}
-                className="text-xs font-bold text-emerald-700 dark:text-emerald-300 underline cursor-pointer"
-              >
-                إعادة اللعب
-              </button>
+            <div className="space-y-3">
+              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 p-3.5 flex items-center justify-between">
+                <span className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                  أحسنت! تم ربط جميع الكلمات بنجاح (+30 XP).
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMatchedTargets({});
+                    setSelectedLeft(null);
+                  }}
+                  className="text-xs font-bold text-emerald-700 dark:text-emerald-300 underline cursor-pointer"
+                >
+                  إعادة اللعب
+                </button>
+              </div>
+              <BoyEncouragementBanner
+                displayName={profile.displayName}
+                targetLanguage={profile.targetLanguage}
+                speechRate={profile.speechRate}
+                xpEarned={30}
+                message={`أبدعت يا ${profile.displayName}! ربطت كل المفردات بنجاح — واصل التقدم!`}
+              />
             </div>
           )}
         </section>
@@ -1380,6 +1426,7 @@ export default function ExercisesView({
               speechRate={profile.speechRate}
               size="md"
               variant="sky"
+              avatarId={profile.avatarId}
               mood={
                 readingShadowResult
                   ? readingShadowResult.score >= 60
@@ -1514,8 +1561,74 @@ export default function ExercisesView({
                 );
               })}
             </div>
+            {readingAnswerIdx === pack.reading.correctIndex && (
+              <BoyEncouragementBanner
+                displayName={profile.displayName}
+                targetLanguage={profile.targetLanguage}
+                speechRate={profile.speechRate}
+                xpEarned={25}
+                message={`فهم ممتاز يا ${profile.displayName}! قراءتك وإجابتك صحيحة — استمر للمرحلة التالية!`}
+              />
+            )}
           </div>
         </section>
+      )}
+
+      {/* Animated Boy Greeting & Encouragement Modal on Stage Completion */}
+      {celebrationStage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-emerald-400/70 p-6 text-center space-y-4 shadow-2xl">
+            <div className="w-28 h-32 mx-auto animate-character-float">
+              <WelcomeCharacterSvg
+                gender="boy"
+                pose="wave"
+                mood="celebrate"
+                ariaLabel="الولد يحييك ويشجعك على الاستمرار"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-xs font-mono-num font-extrabold text-emerald-600 dark:text-emerald-400">
+                المرحلة {celebrationStage.order} مكتملة · +{celebrationStage.xpReward} XP
+              </div>
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                تحية كبيرة لك يا {profile.displayName}!
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                أنهيت "{celebrationStage.title}" بنجاح! استمر بهذا الحماس في تعلّم {profile.targetLanguage}.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() =>
+                  speakText(
+                    `أحسنت يا ${profile.displayName}! عمل رائع، واصل التعلّم!`,
+                    'العربية',
+                    profile.speechRate
+                  )
+                }
+                className="min-h-[44px] px-4 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>اسمع التحية</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCelebrationStage(null)}
+                className="min-h-[44px] px-6 rounded-xl border-b-4 border-emerald-800 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold flex items-center gap-2 cursor-pointer active:translate-y-0.5"
+              >
+                <span>{celebrationStage.hasNext ? 'الانتقال للمرحلة التالية' : 'ممتاز، استمر!'}</span>
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

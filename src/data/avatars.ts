@@ -1,108 +1,94 @@
+import { CharacterAccessory, CharacterGender } from '../components/WelcomeCharacters';
+
 export interface AvatarPreset {
   id: string;
   label: string;
+  gender: CharacterGender;
   bgFrom: string;
   bgTo: string;
-  skin: string;
-  hair: string;
-  outfit: string;
-  accent: string;
-  accessory: 'visor' | 'glasses' | 'headphones' | 'beret' | 'crown' | 'bandana' | 'cap' | 'none';
+  accessory: CharacterAccessory;
 }
 
 export const AVATAR_PRESETS: AvatarPreset[] = [
   {
-    id: 'astro',
-    label: 'رائد فضاء',
-    bgFrom: '#0ea5e9',
-    bgTo: '#312e81',
-    skin: '#f6d5b8',
-    hair: '#1e293b',
-    outfit: '#e2e8f0',
-    accent: '#34d399',
-    accessory: 'visor',
+    id: 'boy',
+    label: 'الولد (الطالب)',
+    gender: 'boy',
+    bgFrom: '#fef9c3',
+    bgTo: '#bae6fd',
+    accessory: 'none',
   },
   {
-    id: 'scholar',
-    label: 'باحث لغات',
-    bgFrom: '#10b981',
-    bgTo: '#064e3b',
-    skin: '#e8b996',
-    hair: '#292524',
-    outfit: '#1e3a8a',
-    accent: '#fbbf24',
-    accessory: 'glasses',
+    id: 'girl',
+    label: 'البنت (الطالبة)',
+    gender: 'girl',
+    bgFrom: '#fdf2f8',
+    bgTo: '#fbcfe8',
+    accessory: 'none',
   },
   {
-    id: 'polyglot',
-    label: 'متحدث محترف',
-    bgFrom: '#8b5cf6',
-    bgTo: '#4c1d95',
-    skin: '#f3cfb3',
-    hair: '#451a03',
-    outfit: '#0f172a',
-    accent: '#38bdf8',
+    id: 'boy_notebook',
+    label: 'الولد · الدفتر',
+    gender: 'boy',
+    bgFrom: '#ecfdf5',
+    bgTo: '#a7f3d0',
+    accessory: 'notebook',
+  },
+  {
+    id: 'girl_notebook',
+    label: 'البنت · الدفتر',
+    gender: 'girl',
+    bgFrom: '#fff1f2',
+    bgTo: '#fecdd3',
+    accessory: 'notebook',
+  },
+  {
+    id: 'boy_headphones',
+    label: 'الولد · صوتي',
+    gender: 'boy',
+    bgFrom: '#e0f2fe',
+    bgTo: '#93c5fd',
     accessory: 'headphones',
   },
   {
-    id: 'artist',
-    label: 'مبدع',
-    bgFrom: '#f43f5e',
-    bgTo: '#9f1239',
-    skin: '#f5d0b5',
-    hair: '#0f172a',
-    outfit: '#334155',
-    accent: '#fda4af',
-    accessory: 'beret',
+    id: 'girl_headphones',
+    label: 'البنت · صوتية',
+    gender: 'girl',
+    bgFrom: '#f5f3ff',
+    bgTo: '#ddd6fe',
+    accessory: 'headphones',
   },
   {
-    id: 'champion',
-    label: 'بطل المراحل',
-    bgFrom: '#f59e0b',
-    bgTo: '#b45309',
-    skin: '#d99b72',
-    hair: '#1c1917',
-    outfit: '#065f46',
-    accent: '#fef08a',
-    accessory: 'crown',
+    id: 'boy_glasses',
+    label: 'الولد · باحث',
+    gender: 'boy',
+    bgFrom: '#fef3c7',
+    bgTo: '#fde68a',
+    accessory: 'glasses',
   },
   {
-    id: 'explorer',
-    label: 'مستكشف',
-    bgFrom: '#06b6d4',
-    bgTo: '#155e75',
-    skin: '#ecc19c',
-    hair: '#78350f',
-    outfit: '#0f766e',
-    accent: '#a7f3d0',
-    accessory: 'cap',
-  },
-  {
-    id: 'ninja',
-    label: 'سريع التعلم',
-    bgFrom: '#14b8a6',
-    bgTo: '#0f172a',
-    skin: '#f1caa8',
-    hair: '#020617',
-    outfit: '#1e293b',
-    accent: '#2dd4bf',
-    accessory: 'bandana',
-  },
-  {
-    id: 'classic',
-    label: 'أنيق',
-    bgFrom: '#3b82f6',
-    bgTo: '#1e3a8a',
-    skin: '#e0ab84',
-    hair: '#18181b',
-    outfit: '#047857',
-    accent: '#bae6fd',
-    accessory: 'none',
+    id: 'girl_glasses',
+    label: 'البنت · باحثة',
+    gender: 'girl',
+    bgFrom: '#fae8ff',
+    bgTo: '#f5d0fe',
+    accessory: 'glasses',
   },
 ];
 
 export function getAvatarPreset(avatarId?: string): AvatarPreset {
-  return AVATAR_PRESETS.find((a) => a.id === avatarId) || AVATAR_PRESETS[0];
+  const direct = AVATAR_PRESETS.find((a) => a.id === avatarId);
+  if (direct) return direct;
+  if (avatarId === 'artist') return AVATAR_PRESETS[1];
+  if (avatarId === 'polyglot') return AVATAR_PRESETS[4];
+  if (avatarId === 'scholar') return AVATAR_PRESETS[6];
+  return AVATAR_PRESETS[0];
+}
+
+export function getCharacterGenderFromAvatar(avatarId?: string): CharacterGender {
+  if (!avatarId) return 'boy';
+  if (avatarId.startsWith('girl') || avatarId === 'artist') return 'girl';
+  return 'boy';
 }
 
 const PHOTO_KEY_PREFIX = 'my_language_photo_';

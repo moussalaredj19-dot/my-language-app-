@@ -20,6 +20,7 @@ import {
 } from '../lib/speech';
 import { UserProfile } from '../types';
 import TalkingAvatar from './TalkingAvatar';
+import { BoyEncouragementBanner } from './WelcomeCharacters';
 
 export interface DialoguePhraseItem {
   phrase: string;
@@ -240,6 +241,7 @@ export default function AvatarDialogueCoach({
           size="lg"
           variant="emerald"
           mood={avatarMood}
+          avatarId={profile.avatarId}
           label="مدربك الصوتي التفاعلي"
           subtitle={
             verdict
@@ -426,6 +428,16 @@ export default function AvatarDialogueCoach({
               </button>
             </div>
           </div>
+        )}
+
+        {verdict?.ok && (
+          <BoyEncouragementBanner
+            displayName={profile.displayName}
+            targetLanguage={profile.targetLanguage}
+            speechRate={profile.speechRate}
+            xpEarned={25}
+            message={`تحية كبيرة لك يا ${profile.displayName}! نطقك وكتابتك ممتازة — استمر للتمرين التالي!`}
+          />
         )}
       </div>
     </section>

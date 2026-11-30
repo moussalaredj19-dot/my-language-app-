@@ -69,3 +69,47 @@
 .animate-avatar-ring {
   animation: avatarSoundRing 1.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
+
+@keyframes characterWave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+  75% {
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes characterFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-character-wave {
+  transform-box: fill-box;
+  transform-origin: 20% 85%;
+  animation: characterWave 1.2s ease-in-out infinite;
+}
+
+.animate-character-float {
+  animation: characterFloat 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-character-wave,
+  .animate-character-float,
+  .animate-avatar-ring,
+  .animate-space-twinkle {
+    animation: none;
+  }
+}
+
